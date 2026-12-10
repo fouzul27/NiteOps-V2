@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
 import pool from '../src/config/database.js';
+import { assertTestCleanupAllowed, assertTestDatabaseEnvironment } from './helpers/test-db.js';
 import { createTicket } from '../src/services/ticket.service.js';
 
 const suffix = randomUUID();
@@ -55,24 +56,32 @@ async function createFixture() {
             `${suffix}@example.invalid`
         ]);
 
+        await db.query(`
+            INSERT INTO support_teams (
+                id, organization_id, name, status
+            )
+            VALUES ($1, $2, 'Ticket Reliability Team', 'active')
+        `, [orgId, orgId]);
+
         for (const user of [
             { id: adminId, role: 'administrator' },
             { id: clientId, role: 'client' }
         ]) {
             await db.query(`
                 INSERT INTO users (
-                    id, organization_id,
+                    id, organization_id, team_id,
                     name, username, email,
                     password_hash, role,
                     status, must_change_password
                 )
                 VALUES (
-                    $1, $2, $3, $4, $5,
+                    $1, $2, $3, $4, $5, $6,
                     'TEST_ONLY_INVALID_HASH',
-                    $6, 'active', FALSE
+                    $7, 'active', FALSE
                 )
             `, [
                 user.id,
+                orgId,
                 orgId,
                 `Reliability ${user.role}`,
                 `reliability-${user.id}`,
@@ -217,6 +226,7 @@ async function cleanup() {
     const db = await pool.connect();
 
     try {
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
 
         const fixture = await db.query(`
@@ -268,6 +278,11 @@ async function cleanup() {
         `, [orgId]);
 
         await db.query(`
+            DELETE FROM support_teams
+            WHERE organization_id = $1
+        `, [orgId]);
+
+        await db.query(`
             DELETE FROM organizations
             WHERE id = $1 AND name = $2
         `, [orgId, orgName]);
@@ -285,16 +300,7 @@ async function cleanup() {
 }
 
 try {
-    if (
-        process.env.NODE_ENV !== 'development' ||
-        process.env.DB_NAME !== 'niteops_v2' ||
-        !['localhost', '127.0.0.1', '::1']
-            .includes(process.env.DB_HOST)
-    ) {
-        throw new Error(
-            'Tests restricted to local development database'
-        );
-    }
+    assertTestDatabaseEnvironment();
 
     await createFixture();
 

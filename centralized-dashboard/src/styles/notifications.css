@@ -1,5 +1,4 @@
-/* Notifications and SLA policy screens.
-   Shares the --management-* variables defined on .management-page. */
+/* Notifications and SLA policy screens */
 
 .notification-list {
     margin: 0 0 16px;
@@ -15,14 +14,14 @@
     align-items: start;
     gap: 14px;
     padding: 14px 16px;
-    background: #0a1525;
-    border: 1px solid var(--management-border);
+    background: var(--niteops-surface, #FFFFFF);
+    border: 1px solid var(--niteops-border, #C8D8E4);
     border-radius: 10px;
 }
 
 .notification-item.unread {
-    border-color: rgb(0 214 208 / 35%);
-    background: rgb(0 214 208 / 4%);
+    border-color: var(--niteops-accent, #52AB98);
+    background: var(--niteops-accent-soft, #E9F6F3);
 }
 
 .notification-marker {
@@ -31,13 +30,12 @@
     margin-top: 7px;
     border-radius: 50%;
     background: transparent;
-    border: 1px solid var(--management-border);
+    border: 1px solid var(--niteops-border-strong, #9FB7C9);
 }
 
 .notification-item.unread .notification-marker {
-    background: var(--management-cyan);
-    border-color: var(--management-cyan);
-    box-shadow: 0 0 8px rgb(0 214 208 / 55%);
+    background: var(--niteops-primary, #2B6777);
+    border-color: var(--niteops-primary, #2B6777);
 }
 
 .notification-body {
@@ -50,19 +48,21 @@
     flex-wrap: wrap;
     gap: 10px;
     margin-bottom: 6px;
-    color: var(--management-muted);
+    color: var(--niteops-text-secondary, #64748B);
     font-size: 12px;
 }
 
 .notification-body h3 {
     margin: 0 0 4px;
-    font-size: 15px;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--niteops-text, #1F2937);
 }
 
 .notification-body p {
     margin: 0;
-    color: var(--management-muted);
-    font-size: 13px;
+    color: var(--niteops-text-secondary, #64748B);
+    font-size: 14px;
     line-height: 1.5;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
@@ -88,9 +88,6 @@
 }
 
 /* SLA policies */
-
-/* Six short columns: no need for the shared 860px table minimum, which
-   would push the Edit action off-screen on narrower windows. */
 .sla-table .management-table {
     min-width: 600px;
 }
@@ -104,16 +101,16 @@
 
 .sla-duration {
     display: block;
-    color: var(--management-muted);
-    font-size: 11px;
+    color: var(--niteops-text-secondary, #64748B);
+    font-size: 12px;
 }
 
 .sla-notice {
     margin: 0;
     padding: 11px 14px;
-    color: #fcd34d;
-    background: rgb(245 158 11 / 10%);
-    border: 1px solid rgb(245 158 11 / 28%);
+    color: #92400E;
+    background: var(--niteops-warning-bg, #FFFBEB);
+    border: 1px solid var(--niteops-warning-border, #FDE68A);
     border-radius: 8px;
     font-size: 13px;
 }

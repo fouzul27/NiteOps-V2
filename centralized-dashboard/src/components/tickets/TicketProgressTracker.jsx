@@ -1,122 +1,7 @@
 import React from 'react';
-import { Check, Clock, RotateCcw } from 'lucide-react';
+import { Check, Clock, Minus, RotateCcw } from 'lucide-react';
 import TicketStatusBadge from './TicketStatusBadge.jsx';
-import { formatTicketDate, formatTicketStatus } from './ticketUtils.js';
-
-const TRACKER_STAGES = [
-    { key: 'new', label: 'New' },
-    { key: 'assigned', label: 'Assigned' },
-    { key: 'in_progress', label: 'In Progress' },
-    { key: 'resolving', label: 'Resolving' },
-    { key: 'resolved', label: 'Resolved' },
-    { key: 'closed', label: 'Closed' }
-];
-
-const STAGE_INDEX = Object.freeze({
-    new: 0,
-    assigned: 1,
-    in_progress: 2,
-    resolving: 3,
-    resolved: 4,
-    closed: 5
-});
-
-function buildStageModel(ticket, timeline) {
-    const events = Array.isArray(timeline) ? timeline : [];
-    let lastReopenIndex = -1;
-    for (let index = events.length - 1; index >= 0; index--) {
-        if (events[index]?.action === 'ticket_reopened') {
-            lastReopenIndex = index;
-            break;
-        }
-    }
-
-    const currentCycle = lastReopenIndex >= 0
-        ? events.slice(lastReopenIndex + 1)
-        : events;
-
-    const assignedEvent = events.find(event => event.action === 'ticket_assigned');
-    const inProgressEvent = currentCycle.find(event => event.status === 'in_progress');
-    const resolvingEvent = currentCycle.find(event => event.status === 'resolving');
-
-    let lastWorkStage = 'in_progress';
-    for (const event of currentCycle) {
-        if (event.status === 'in_progress' || event.status === 'resolving') {
-            lastWorkStage = event.status;
-        }
-    }
-
-    const hasAssigned = Boolean(
-        ticket.assigned_at || ticket.assigned_to || ticket.team_id || assignedEvent
-    );
-
-    const timestamps = {
-        new: ticket.created_at || null,
-        assigned: ticket.assigned_at || assignedEvent?.created_at || null,
-        in_progress: inProgressEvent?.created_at || null,
-        resolving: resolvingEvent?.created_at || null,
-        resolved: ticket.resolved_at || null,
-        closed: ticket.closed_at || null
-    };
-
-    const status = ticket.status;
-    let mode = 'normal';
-    let activeIndex = STAGE_INDEX[status] ?? 0;
-
-    if (status === 'reopened') {
-        mode = 'rework';
-        activeIndex = 2;
-    } else if (status === 'waiting_client' || status === 'waiting_internal') {
-        mode = 'paused';
-        activeIndex = lastWorkStage === 'resolving' ? 3 : 2;
-    }
-
-    return TRACKER_STAGES.map((stage, index) => {
-        let state = 'pending';
-        let subLabel = 'Pending';
-
-        if (status === 'closed') {
-            state = 'completed';
-            subLabel = index === 5 ? 'Finalized' : 'Completed';
-        } else if (mode === 'rework') {
-            if (index === 0 || (index === 1 && hasAssigned)) {
-                state = 'completed';
-                subLabel = 'Completed';
-            } else if (index === 2) {
-                state = 'rework';
-                subLabel = ticket.review_status === 'rework_requested'
-                    ? 'Rework requested'
-                    : 'Reopened';
-            }
-        } else if (mode === 'paused') {
-            if (index < activeIndex) {
-                state = (index === 1 && !hasAssigned) ? 'pending' : 'completed';
-                subLabel = state === 'completed' ? 'Completed' : 'Pending';
-            } else if (index === activeIndex) {
-                state = 'paused';
-                subLabel = formatTicketStatus(status);
-            }
-        } else if (index < activeIndex) {
-            state = 'completed';
-            subLabel = 'Completed';
-        } else if (index === activeIndex) {
-            state = 'current';
-            subLabel = status === 'resolved'
-                ? formatTicketStatus(status, ticket.review_status)
-                : 'Current stage';
-        }
-
-        const timestamp = state === 'pending' ? null : timestamps[stage.key];
-
-        return {
-            ...stage,
-            index,
-            state,
-            subLabel,
-            timestamp
-        };
-    });
-}
+import { buildStageModel, formatTicketDate } from './ticketUtils.js';
 
 function getLatestPublicUpdate(ticket, timeline) {
     const events = Array.isArray(timeline) ? timeline : [];
@@ -147,10 +32,10 @@ export default function TicketProgressTracker({ ticket, timeline }) {
 
     if (ticket.status === 'waiting_client') {
         stateTone = 'warning';
-        stateCallout = 'Progress is paused awaiting a response or additional details from you.';
+        stateCallout = 'Progress is paused while awaiting a response or clarification from the Client (Pending User).';
     } else if (ticket.status === 'waiting_internal') {
         stateTone = 'warning';
-        stateCallout = 'Progress is temporarily paused while the support team resolves an internal dependency.';
+        stateCallout = 'Progress is paused internally while support staff coordinate an internal dependency.';
     } else if (ticket.status === 'reopened') {
         stateTone = 'warning';
         stateCallout = ticket.review_status === 'rework_requested'
@@ -159,8 +44,8 @@ export default function TicketProgressTracker({ ticket, timeline }) {
     } else if (ticket.status === 'resolved') {
         stateTone = 'cyan';
         stateCallout = ticket.review_status === 'approved'
-            ? 'Resolution has been approved and is awaiting final closure.'
-            : 'Work has been completed and submitted for Team Lead review.';
+            ? 'Resolution is approved and awaiting final Service Desk Admin closure.'
+            : 'Resolution submitted and awaiting Service Desk Admin approval. Clients may still reopen before final closure.';
     } else if (ticket.status === 'closed') {
         stateTone = 'cyan';
         stateCallout = 'This ticket has completed final closure.';
@@ -175,7 +60,7 @@ export default function TicketProgressTracker({ ticket, timeline }) {
                 <div>
                     <h2 id="ticket-progress-tracker-heading">Ticket progress</h2>
                     <p className="ticket-panel-description">
-                        Live status across the service desk lifecycle.
+                        Live status across the Service Desk lifecycle.
                     </p>
                 </div>
                 <div className="ticket-tracker-meta">
@@ -200,6 +85,8 @@ export default function TicketProgressTracker({ ticket, timeline }) {
                             <span className="ticket-tracker-circle" aria-hidden="true">
                                 {stage.state === 'completed' ? (
                                     <Check size={14} strokeWidth={2.5} />
+                                ) : stage.state === 'skipped' ? (
+                                    <Minus size={14} strokeWidth={2.2} />
                                 ) : stage.state === 'paused' ? (
                                     <Clock size={14} strokeWidth={2.2} />
                                 ) : stage.state === 'rework' ? (
@@ -211,7 +98,9 @@ export default function TicketProgressTracker({ ticket, timeline }) {
                             {idx < stages.length - 1 && (
                                 <span
                                     className={`ticket-tracker-connector ${
-                                        stages[idx + 1].state !== 'pending' ? 'active' : ''
+                                        stages[idx + 1].state !== 'pending' && stages[idx + 1].state !== 'skipped'
+                                            ? 'active'
+                                            : ''
                                     }`}
                                     aria-hidden="true"
                                 />
@@ -250,4 +139,3 @@ export default function TicketProgressTracker({ ticket, timeline }) {
         </section>
     );
 }
-

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Building2, Plus, Search } from 'lucide-react';
+import { Building2, Plus, RefreshCw, Search } from 'lucide-react';
 
+import { getDashboardOrganizations } from '../api/dashboard.js';
+import * as licensesApi from '../api/licenses.js';
 import * as organizationsApi from '../api/organizations.js';
 import * as teamsApi from '../api/teams.js';
 import DataTable from '../components/management/DataTable.jsx';
@@ -8,6 +10,7 @@ import StatusBadge from '../components/management/StatusBadge.jsx';
 import FormDialog from '../components/management/FormDialog.jsx';
 import ConfirmDialog from '../components/management/ConfirmDialog.jsx';
 import Pagination from '../components/management/Pagination.jsx';
+import { useAuth } from '../hooks/useAuth.js';
 import '../styles/management.css';
 
 function toIsoDate(value) {
@@ -148,15 +151,15 @@ function OrganizationForm({ record, busy, requestError, onClose, onSubmit }) {
                             <input value={form.teamName} onChange={event => update('teamName', event.target.value)} minLength={2} maxLength={150} placeholder="General Support" />
                         </label>
                         <label className="management-field">
-                            <span>Initial Team Lead name</span>
+                            <span>Initial Service Desk Admin name</span>
                             <input value={form.administratorName} onChange={event => update('administratorName', event.target.value)} minLength={2} maxLength={150} required />
                         </label>
                         <label className="management-field">
-                            <span>Initial Team Lead username</span>
+                            <span>Initial Service Desk Admin username</span>
                             <input value={form.administratorUsername} onChange={event => update('administratorUsername', event.target.value)} minLength={3} maxLength={100} pattern="[a-zA-Z0-9._-]+" required />
                         </label>
                         <label className="management-field">
-                            <span>Initial Team Lead email</span>
+                            <span>Initial Service Desk Admin email</span>
                             <input type="email" value={form.administratorEmail} onChange={event => update('administratorEmail', event.target.value)} maxLength={254} required />
                         </label>
                         <label className="management-field">
@@ -202,8 +205,8 @@ function OrganizationDetails({ organization, teams = [] }) {
                 <dt>Code</dt><dd>{organization.code || '—'}</dd>
                 <dt>Email</dt><dd>{organization.email}</dd>
                 <dt>Phone</dt><dd>{organization.phone || '—'}</dd>
-                <dt>Primary Team Lead</dt><dd>{organization.administrator_name || '—'}{organization.username ? ` (${organization.username})` : ''}</dd>
-                <dt>Team Lead email</dt><dd>{organization.administrator_email || '—'}</dd>
+                <dt>Primary Service Desk Admin</dt><dd>{organization.administrator_name || '—'}{organization.username ? ` (${organization.username})` : ''}</dd>
+                <dt>Service Desk Admin email</dt><dd>{organization.administrator_email || '—'}</dd>
                 <dt>Organization status</dt><dd><StatusBadge status={organization.status} /></dd>
                 <dt>License status</dt><dd><StatusBadge status={organization.license_status} /></dd>
                 <dt>License expiry</dt><dd>{organization.expires_at ? new Date(organization.expires_at).toLocaleDateString() : '—'}</dd>
@@ -212,7 +215,7 @@ function OrganizationDetails({ organization, teams = [] }) {
             </dl>
             {teams.length > 0 && (
                 <div style={{ marginTop: '14px' }}>
-                    <h3 style={{ margin: '0 0 8px', fontSize: '0.92rem', color: '#e2e8f0' }}>
+                    <h3 style={{ margin: '0 0 8px', fontSize: '0.92rem', color: 'var(--niteops-text)' }}>
                         Registered Support Teams
                     </h3>
                     <div className="live-table-scroll">
@@ -220,7 +223,7 @@ function OrganizationDetails({ organization, teams = [] }) {
                             <thead>
                                 <tr>
                                     <th>Team</th>
-                                    <th>Team Lead</th>
+                                    <th>Service Desk Admin</th>
                                     <th>Status</th>
                                     <th>Members</th>
                                     <th>Clients</th>
@@ -247,7 +250,152 @@ function OrganizationDetails({ organization, teams = [] }) {
     );
 }
 
-export default function OrganizationsPage() {
+function MyOrganizationView({ user }) {
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [orgRow, setOrgRow] = useState(null);
+    const [license, setLicense] = useState(null);
+    const [teams, setTeams] = useState([]);
+    const [refresh, setRefresh] = useState(0);
+
+    useEffect(() => {
+        if (!user?.organizationId) {
+            setError('Organization context is unavailable for this account.');
+            setLoading(false);
+            return undefined;
+        }
+        const controller = new AbortController();
+        setLoading(true);
+        setError('');
+
+        Promise.allSettled([
+            getDashboardOrganizations({ page: 1, limit: 10 }, controller.signal),
+            licensesApi.getLicense(user.organizationId, controller.signal),
+            teamsApi.listTeams({ limit: 50, sortBy: 'name', sortOrder: 'asc' }, controller.signal)
+        ]).then(([orgResult, licenseResult, teamsResult]) => {
+            if (controller.signal.aborted) return;
+
+            if (orgResult.status === 'fulfilled') {
+                const orgs = orgResult.value?.organizations || [];
+                const matched = orgs.find(item => item.id === user.organizationId) || orgs[0] || null;
+                setOrgRow(matched);
+            }
+            if (licenseResult.status === 'fulfilled') {
+                setLicense(licenseResult.value?.data || null);
+            }
+            if (teamsResult.status === 'fulfilled') {
+                setTeams(teamsResult.value?.data?.teams || []);
+            }
+
+            if (
+                orgResult.status === 'rejected' &&
+                licenseResult.status === 'rejected' &&
+                teamsResult.status === 'rejected'
+            ) {
+                setError(
+                    licenseResult.reason?.message ||
+                    orgResult.reason?.message ||
+                    'Unable to load organization details.'
+                );
+            }
+        }).finally(() => {
+            if (!controller.signal.aborted) setLoading(false);
+        });
+
+        return () => controller.abort();
+    }, [user?.organizationId, refresh]);
+
+    const teamColumns = [
+        { key: 'name', label: 'Support team', render: row => <strong>{row.name}</strong> },
+        { key: 'lead_name', label: 'Service Desk Admin', render: row => row.lead_name || '—' },
+        { key: 'status', label: 'Status', render: row => <StatusBadge status={row.status} /> },
+        { key: 'member_count', label: 'Technicians', render: row => row.member_count ?? 0 },
+        { key: 'client_count', label: 'Clients', render: row => row.client_count ?? 0 },
+        { key: 'open_ticket_count', label: 'Open tickets', render: row => row.open_ticket_count ?? 0 }
+    ];
+
+    return (
+        <section className="management-page">
+            <div className="management-heading">
+                <div>
+                    <span className="management-eyebrow"><Building2 size={15} /> Organization</span>
+                    <h1>My Organization</h1>
+                    <p>Review your organization profile, active license capacity, and authorized support team metrics.</p>
+                </div>
+                <button
+                    type="button"
+                    className="management-button secondary"
+                    onClick={() => setRefresh(v => v + 1)}
+                    disabled={loading}
+                >
+                    <RefreshCw size={16} /> Refresh
+                </button>
+            </div>
+
+            {error && (
+                <div className="management-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <span>{error}</span>
+                    <button type="button" className="management-button secondary" onClick={() => setRefresh(v => v + 1)}>
+                        Retry
+                    </button>
+                </div>
+            )}
+
+            <section className="management-panel">
+                <div className="management-panel-heading">
+                    <div>
+                        <h2>{license?.organization_name || orgRow?.name || 'Organization Profile'}</h2>
+                        <p>Organization-level licensing and ticket activity for your workspace.</p>
+                    </div>
+                    {license?.license_status && <StatusBadge status={license.license_status} />}
+                </div>
+                {loading && !license && !orgRow ? (
+                    <div className="niteops-skeleton niteops-skeleton-block" role="status" aria-label="Loading organization details" />
+                ) : (
+                    <dl className="management-detail-grid">
+                        <dt>Organization name</dt>
+                        <dd>{license?.organization_name || orgRow?.name || '—'}</dd>
+                        <dt>Organization code</dt>
+                        <dd>{license?.organization_code || orgRow?.code || '—'}</dd>
+                        <dt>License status</dt>
+                        <dd>{license?.license_status ? <StatusBadge status={license.license_status} /> : '—'}</dd>
+                        <dt>License expiry</dt>
+                        <dd>{license?.expires_at ? new Date(license.expires_at).toLocaleDateString() : '—'}</dd>
+                        <dt>User capacity</dt>
+                        <dd>
+                            {license?.max_users === null || license?.max_users === undefined
+                                ? 'Unlimited'
+                                : `${license?.active_user_count ?? '—'} / ${license.max_users} used (${license?.available_user_slots ?? '—'} available)`}
+                        </dd>
+                        <dt>Total tickets</dt>
+                        <dd>{orgRow?.totalTickets ?? orgRow?.total_tickets ?? '—'}</dd>
+                        <dt>Open tickets</dt>
+                        <dd>{orgRow?.openTickets ?? orgRow?.open_tickets ?? '—'}</dd>
+                        <dt>SLA compliance</dt>
+                        <dd>{orgRow?.slaComplianceRate !== undefined && orgRow?.slaComplianceRate !== null ? `${orgRow.slaComplianceRate}%` : '—'}</dd>
+                    </dl>
+                )}
+            </section>
+
+            <section className="management-panel">
+                <div className="management-panel-heading">
+                    <div>
+                        <h2>Authorized Support Teams</h2>
+                        <p>Teams scoped to your organization and administrative assignment.</p>
+                    </div>
+                </div>
+                <DataTable
+                    columns={teamColumns}
+                    rows={teams}
+                    loading={loading}
+                    emptyMessage="No support teams available for this view."
+                />
+            </section>
+        </section>
+    );
+}
+
+function SuperAdminOrganizationsPage() {
     const [search, setSearch] = useState('');
     const [filters, setFilters] = useState({
         status: 'all',
@@ -383,7 +531,7 @@ export default function OrganizationsPage() {
     const columns = [
         { key: 'name', label: 'Organization', render: row => <><strong>{row.name}</strong><small className="management-subline">{row.code}</small></> },
         { key: 'email', label: 'Email' },
-        { key: 'administrator_name', label: 'Primary Team Lead', render: row => <>{row.administrator_name || '—'}<small className="management-subline">{row.administrator_email || row.username || ''}</small></> },
+        { key: 'administrator_name', label: 'Primary Service Desk Admin', render: row => <>{row.administrator_name || '—'}<small className="management-subline">{row.administrator_email || row.username || ''}</small></> },
         { key: 'status', label: 'Organization status', render: row => <StatusBadge status={row.status} /> },
         { key: 'license_status', label: 'License status', render: row => <StatusBadge status={row.license_status} /> },
         { key: 'expires_at', label: 'Expiry date', render: row => row.expires_at ? new Date(row.expires_at).toLocaleDateString() : '—' },
@@ -412,7 +560,14 @@ export default function OrganizationsPage() {
             </div>
 
             {success && <p className="management-success" role="status">{success}</p>}
-            {loadError && <p className="management-error" role="alert">{loadError}</p>}
+            {loadError && (
+                <div className="management-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <span>{loadError}</span>
+                    <button type="button" className="management-button secondary" onClick={() => setRefresh(v => v + 1)}>
+                        Retry
+                    </button>
+                </div>
+            )}
 
             <section className="management-panel">
                 <div className="management-filters">
@@ -481,7 +636,7 @@ export default function OrganizationsPage() {
                 {detailRecord?.loadError ? (
                     <p className="management-error" role="alert">{detailRecord.loadError}</p>
                 ) : detailLoading ? (
-                    <p className="management-inline-status" role="status">Loading organization details...</p>
+                    <div className="niteops-skeleton niteops-skeleton-block" role="status" aria-label="Loading organization details" />
                 ) : (
                     <OrganizationDetails organization={detailRecord} teams={detailTeams} />
                 )}
@@ -502,4 +657,12 @@ export default function OrganizationsPage() {
             />
         </section>
     );
+}
+
+export default function OrganizationsPage() {
+    const { user } = useAuth();
+    if (user?.role === 'administrator') {
+        return <MyOrganizationView user={user} />;
+    }
+    return <SuperAdminOrganizationsPage />;
 }

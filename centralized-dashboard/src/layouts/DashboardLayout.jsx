@@ -24,6 +24,7 @@ import { getNavigation } from '../config/navigation.js';
 import { getRoleLabel } from '../config/roles.js';
 import {
     getUnreadCount,
+    listNotifications,
     NOTIFICATIONS_CHANGED_EVENT
 } from '../api/notifications.js';
 import '../styles/dashboard.css';
@@ -36,7 +37,6 @@ const icons = {
     team: UsersRound,
     teams: UsersRound,
     'my-team': UsersRound,
-    'organization-workload': BarChart3,
     clients: Users,
     'completed-work': CheckCircle2,
     'resolution-review': CheckCircle2,
@@ -45,6 +45,13 @@ const icons = {
     reports: BarChart3,
     notifications: Bell,
     settings: Settings
+};
+
+const SECONDARY_LABELS = {
+    'resolution-review': 'Resolution Review',
+    'my-team': 'My Team',
+    clients: 'Clients',
+    licenses: 'Licenses'
 };
 
 export default function DashboardLayout({
@@ -57,11 +64,15 @@ export default function DashboardLayout({
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [profileOpen, setProfileOpen] = useState(false);
+    const [notifOpen, setNotifOpen] = useState(false);
+    const [recentNotifs, setRecentNotifs] = useState([]);
+    const [notifLoading, setNotifLoading] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
     const [error, setError] = useState('');
     const [unreadCount, setUnreadCount] = useState(0);
 
     const profileRef = useRef(null);
+    const notifRef = useRef(null);
     const mobileToggleRef = useRef(null);
     const sidebarRef = useRef(null);
     const logoutPending = useRef(false);
@@ -72,6 +83,8 @@ export default function DashboardLayout({
         .flatMap(section => section.items)
         .find(item => item.id === route);
 
+    const activeLabel = active?.label || SECONDARY_LABELS[route] || 'Overview';
+
     const name = user.name || user.username || 'User';
 
     const initials = name.trim()
@@ -81,14 +94,14 @@ export default function DashboardLayout({
         .join('')
         .toUpperCase();
 
-    function navigate(next) {
-        onNavigate(next);
+    function navigate(next, ticketId = '') {
+        onNavigate(next, ticketId);
         setMobileOpen(false);
         setProfileOpen(false);
+        setNotifOpen(false);
     }
 
-    // Unread badge on the bell: poll while the tab is visible and
-    // refresh straight away when notifications are read elsewhere.
+    // Unread badge on the bell: poll while visible and refresh on notification events.
     useEffect(() => {
         let controller = new AbortController();
 
@@ -102,8 +115,7 @@ export default function DashboardLayout({
                 const response = await getUnreadCount(controller.signal);
                 setUnreadCount(response.data.unreadCount);
             } catch {
-                // The badge is a convenience: ignore network, licence
-                // and abort errors rather than interrupting the user.
+                // Convenience indicator: ignore transient abort/network errors.
             }
         }
 
@@ -122,15 +134,47 @@ export default function DashboardLayout({
     }, []);
 
     useEffect(() => {
+        if (!notifOpen) return undefined;
+        const controller = new AbortController();
+        setNotifLoading(true);
+        listNotifications({ page: 1, limit: 5, sortOrder: 'desc' }, controller.signal)
+            .then(response => {
+                if (!controller.signal.aborted) {
+                    const rows = response?.data?.notifications || [];
+                    const filtered = user.role === 'client'
+                        ? rows.filter(item =>
+                            item.notification_type !== 'ticket_internal_note' &&
+                            !item.notification_type?.startsWith('license_')
+                        )
+                        : user.role === 'team_member'
+                            ? rows.filter(item => !item.notification_type?.startsWith('license_'))
+                            : rows;
+                    setRecentNotifs(filtered.slice(0, 5));
+                }
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setRecentNotifs([]);
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setNotifLoading(false);
+            });
+        return () => controller.abort();
+    }, [notifOpen, user.role]);
+
+    useEffect(() => {
         function outside(event) {
             if (!profileRef.current?.contains(event.target)) {
                 setProfileOpen(false);
+            }
+            if (!notifRef.current?.contains(event.target)) {
+                setNotifOpen(false);
             }
         }
 
         function escape(event) {
             if (event.key === 'Escape') {
                 setProfileOpen(false);
+                setNotifOpen(false);
                 if (mobileOpen) {
                     setMobileOpen(false);
                     mobileToggleRef.current?.focus();
@@ -244,7 +288,7 @@ export default function DashboardLayout({
                             </h2>
 
                             {section.items.map(item => {
-                                const Icon = icons[item.id];
+                                const Icon = icons[item.id] || Headset;
 
                                 return (
                                     <button
@@ -270,7 +314,7 @@ export default function DashboardLayout({
 
                     <div className="v2-sidebar-identity">
                         <strong>{getRoleLabel(user.role)}</strong>
-                        <small>Authenticated workspace</small>
+                        <small>{user.organizationName || 'Service Desk'}</small>
                     </div>
 
                     <button
@@ -304,38 +348,96 @@ export default function DashboardLayout({
                             <Menu size={21} />
                         </button>
 
-                        <div className="v2-breadcrumb">
-                            <small>Workspace</small>
-                            <strong>{active?.label || 'Overview'}</strong>
-                        </div>
+                        <nav className="v2-breadcrumb" aria-label="Breadcrumb">
+                            <small>{getRoleLabel(user.role)} · NiteOps Service Desk</small>
+                            <strong>{activeLabel}</strong>
+                        </nav>
 
                     </div>
 
                     <div className="v2-topbar-right">
 
-                        <button
-                            className="v2-icon-button v2-bell"
-                            aria-label={
-                                unreadCount > 0
-                                    ? `Notifications, ${unreadCount} unread`
-                                    : 'Notifications'
-                            }
-                            onClick={() => navigate('notifications')}
-                        >
-                            <Bell size={20} />
-                            {unreadCount > 0 && (
-                                <span className="v2-bell-badge" aria-hidden="true">
-                                    {unreadCount > 99 ? '99+' : unreadCount}
-                                </span>
+                        <div className="v2-notif-menu-wrap" ref={notifRef}>
+                            <button
+                                className="v2-icon-button v2-bell"
+                                aria-label={
+                                    unreadCount > 0
+                                        ? `Notifications, ${unreadCount} unread`
+                                        : 'Notifications'
+                                }
+                                aria-expanded={notifOpen}
+                                onClick={() => {
+                                    setProfileOpen(false);
+                                    setNotifOpen(value => !value);
+                                }}
+                            >
+                                <Bell size={20} />
+                                {unreadCount > 0 && (
+                                    <span className="v2-bell-badge" aria-hidden="true">
+                                        {unreadCount > 99 ? '99+' : unreadCount}
+                                    </span>
+                                )}
+                            </button>
+
+                            {notifOpen && (
+                                <div className="v2-notif-popover" role="region" aria-label="Recent notifications">
+                                    <div className="v2-notif-popover-header">
+                                        <strong>Notifications ({unreadCount} unread)</strong>
+                                        <button
+                                            type="button"
+                                            className="v2-link-button"
+                                            onClick={() => navigate('notifications')}
+                                        >
+                                            View all
+                                        </button>
+                                    </div>
+                                    {notifLoading ? (
+                                        <div className="niteops-skeleton-group" aria-busy="true">
+                                            <span className="niteops-skeleton h-md w-100" />
+                                            <span className="niteops-skeleton h-md w-90" />
+                                        </div>
+                                    ) : recentNotifs.length === 0 ? (
+                                        <p className="v2-muted" style={{ margin: '8px 0' }}>
+                                            No notifications yet.
+                                        </p>
+                                    ) : (
+                                        <ul className="v2-notif-popover-list">
+                                            {recentNotifs.map(item => (
+                                                <li key={item.id}>
+                                                    <button
+                                                        type="button"
+                                                        className={`v2-notif-popover-item ${item.is_read ? '' : 'unread'}`}
+                                                        onClick={() => navigate(item.ticket_id ? 'tickets' : 'notifications', item.ticket_id || '')}
+                                                    >
+                                                        <strong>{item.title}</strong>
+                                                        <small>{item.message}</small>
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                    <div className="v2-notif-popover-footer">
+                                        <button
+                                            type="button"
+                                            className="v2-link-button"
+                                            onClick={() => navigate('notifications')}
+                                        >
+                                            Open notifications center
+                                        </button>
+                                    </div>
+                                </div>
                             )}
-                        </button>
+                        </div>
 
                         <div className="v2-profile" ref={profileRef}>
 
                             <button
                                 className="v2-profile-button"
                                 aria-expanded={profileOpen}
-                                onClick={() => setProfileOpen(value => !value)}
+                                onClick={() => {
+                                    setNotifOpen(false);
+                                    setProfileOpen(value => !value);
+                                }}
                             >
                                 <span className="v2-avatar">{initials}</span>
 
@@ -352,7 +454,7 @@ export default function DashboardLayout({
 
                                     <button onClick={() => navigate('settings')}>
                                         <Settings size={16} />
-                                        Account settings
+                                        Account Settings
                                     </button>
 
                                     <button
@@ -385,7 +487,7 @@ export default function DashboardLayout({
                 </main>
 
                 <footer className="v2-footer">
-                    © 2026 NSK Groups · NitechSpark Division · NiteOps
+                    © 2026 NSK Groups · NitechSpark Division · NiteOps Service Desk
                 </footer>
 
             </div>

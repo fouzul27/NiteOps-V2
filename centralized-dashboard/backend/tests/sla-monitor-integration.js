@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 import pool from '../src/config/database.js';
+import { assertTestCleanupAllowed, assertTestDatabaseEnvironment } from './helpers/test-db.js';
 
 import {
     createTicket,
@@ -45,6 +46,7 @@ async function createFixture(label) {
 
     try {
 
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
 
         await db.query(`
@@ -190,6 +192,7 @@ async function cleanup(fixture) {
 
     try {
 
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
 
         const identity = await db.query(`
@@ -570,12 +573,7 @@ async function configureDeadline(
 
 try {
 
-    const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(process.env.DB_HOST);
-    const isDevTarget = process.env.NODE_ENV === 'development' && process.env.DB_NAME === 'niteops_v2';
-    const isIsolatedTestTarget = process.env.NODE_ENV === 'test' && /^niteops_(?:[a-z0-9_]+_)?test_[0-9a-f]{32}$/.test(process.env.DB_NAME || '');
-    if (!isLocalHost || (!isDevTarget && !isIsolatedTestTarget)) {
-        throw new Error('Local development or isolated test database required');
-    }
+    assertTestDatabaseEnvironment();
 
     const admin = await pool.query(`
         SELECT id
@@ -599,6 +597,7 @@ try {
 
     try {
 
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
 
         await initializeDefaultSlaPolicies(db, a.id);

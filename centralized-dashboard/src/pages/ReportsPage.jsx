@@ -122,7 +122,7 @@ function TeamsReportTable({ report }) {
                     <tr>
                         <th>Team</th>
                         <th>Organization</th>
-                        <th>Team Lead</th>
+                        <th>Service Desk Admin</th>
                         <th>Members</th>
                         <th>Total</th>
                         <th>Open</th>

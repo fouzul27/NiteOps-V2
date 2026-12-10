@@ -1,43 +1,40 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
-
-/* ── CSS Variables (NiteOps™ Enterprise Dark Theme) ── */
+/* ── CSS Variables (NiteOps Enterprise Light Theme) ── */
 :root {
-  --bg-base: #080F1C;
-  --bg-sidebar: #0B1423;
-  --bg-content: #101D30;
-  --bg-card: #14243A;
-  --bg-card-elevated: #192B42;
-  --border-subtle: #24364D;
-  --border-highlight: rgba(0, 214, 208, 0.35);
+  --bg-base: var(--niteops-bg, #F2F2F2);
+  --bg-sidebar: var(--niteops-surface, #FFFFFF);
+  --bg-content: var(--niteops-surface, #FFFFFF);
+  --bg-card: var(--niteops-surface, #FFFFFF);
+  --bg-card-elevated: var(--niteops-surface-muted, #F8FAFC);
+  --border-subtle: var(--niteops-border, #C8D8E4);
+  --border-highlight: rgba(43, 103, 119, 0.35);
 
-  --primary-cyan: #00D6D0;
-  --cyan-primary: #00D6D0;
-  --cyan-dim: rgba(0, 214, 208, 0.6);
-  --success-green: #10B981;
-  --warning-amber: #F59E0B;
-  --critical-red: #EF4444;
-  --governance-purple: #A78BFA;
+  --primary-cyan: var(--niteops-primary, #2B6777);
+  --cyan-primary: var(--niteops-primary, #2B6777);
+  --cyan-dim: rgba(43, 103, 119, 0.6);
+  --success-green: var(--niteops-success, #16A34A);
+  --warning-amber: var(--niteops-warning, #D97706);
+  --critical-red: var(--niteops-error, #DC2626);
+  --governance-purple: var(--niteops-info, #2563EB);
 
-  --blue-module: #3b82f6;
-  --violet-module: #A78BFA;
-  --green-module: #10B981;
-  --gold-accent: #F59E0B;
-  --danger: #EF4444;
-  --warning: #F59E0B;
-  --success: #10B981;
+  --blue-module: #2563EB;
+  --violet-module: #2B6777;
+  --green-module: #16A34A;
+  --gold-accent: #D97706;
+  --danger: #DC2626;
+  --warning: #D97706;
+  --success: #16A34A;
 
-  --text-primary: #F1F5F9;
-  --text-secondary: #94A3B8;
+  --text-primary: var(--niteops-text, #1F2937);
+  --text-secondary: var(--niteops-text-secondary, #64748B);
   --text-muted: #64748B;
-  --text-dim: #334155;
+  --text-dim: #94A3B8;
 
-  /* backwards compatibility aliases */
-  --bg-primary: #080F1C;
-  --bg-secondary: #0B1423;
-  --bg-elevated: #192B42;
-  --shadow-glow: 0 0 20px rgba(0, 214, 208, 0.12), 0 4px 20px rgba(0, 0, 0, 0.6);
-  --radius-card: 10px;
-  --radius-btn: 6px;
+  --bg-primary: var(--niteops-bg, #F2F2F2);
+  --bg-secondary: var(--niteops-surface, #FFFFFF);
+  --bg-elevated: var(--niteops-surface-muted, #F8FAFC);
+  --shadow-glow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --radius-card: 12px;
+  --radius-btn: 8px;
 }
 
 /* ── Reset & Base ── */
@@ -48,7 +45,7 @@
 body {
   background: var(--bg-primary);
   color: var(--text-primary);
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--niteops-font-sans, 'Inter', sans-serif);
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
@@ -64,15 +61,15 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 245, 212, 0.3);
+  background: rgba(43, 103, 119, 0.28);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 245, 212, 0.5);
+  background: rgba(43, 103, 119, 0.5);
 }
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 245, 212, 0.3) transparent;
+  scrollbar-color: rgba(43, 103, 119, 0.28) transparent;
 }
 
 /* ── App Layout ── */
@@ -316,41 +313,41 @@ body {
 }
 
 .btn:focus-visible {
-  outline: 2px solid #00D6D0;
+  outline: 2px solid var(--niteops-primary, #2B6777);
   outline-offset: 2px;
 }
 
 .btn:disabled {
-  background: #29384B;
+  background: #F1F5F9;
   color: #94A3B8;
-  border-color: #475569;
+  border-color: var(--niteops-border, #C8D8E4);
   opacity: 1;
   cursor: not-allowed;
 }
 
 .btn-primary {
-  background: #00D6D0;
-  color: #080F1C;
+  background: var(--niteops-primary, #2B6777);
+  color: #FFFFFF;
   font-weight: 600;
-  border-color: #00D6D0;
+  border-color: var(--niteops-primary, #2B6777);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #00BDB8;
-  border-color: #00BDB8;
-  color: #080F1C;
+  background: var(--niteops-primary-hover, #21515E);
+  border-color: var(--niteops-primary-hover, #21515E);
+  color: #FFFFFF;
 }
 
 .btn-secondary {
-  background: #14243A;
-  color: #E2E8F0;
-  border: 1px solid #64748B;
+  background: #FFFFFF;
+  color: var(--niteops-text, #1F2937);
+  border: 1px solid var(--niteops-border, #C8D8E4);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #1E324D;
-  border-color: #94A3B8;
-  color: #F8FAFC;
+  background: #F8FAFC;
+  border-color: var(--niteops-primary, #2B6777);
+  color: var(--niteops-primary, #2B6777);
 }
 
 .btn-danger {

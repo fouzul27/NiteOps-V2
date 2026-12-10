@@ -34,10 +34,10 @@ function describeTimelineEvent(item) {
                 : 'Status updated';
 
         case 'ticket_resolved':
-            return 'Resolution submitted (Completed / Awaiting Review)';
+            return 'Resolution submitted (Pending Approval)';
 
         case 'ticket_review_approved':
-            return 'Resolution approved by Team Lead';
+            return 'Resolution approved by Service Desk Admin';
 
         case 'ticket_reopened':
             return item.review_status === 'rework_requested'
@@ -114,7 +114,11 @@ export default function TicketHistory({
             </div>
             {error && <p className="ticket-error" role="alert">{error}</p>}
             {loading && timeline.length === 0 ? (
-                <p className="ticket-inline-status" role="status">Loading activity timeline…</p>
+                <div className="niteops-skeleton-group" role="status" aria-label="Loading activity timeline" style={{ marginTop: '14px' }}>
+                    <span className="niteops-skeleton h-md w-70" />
+                    <span className="niteops-skeleton h-md w-90" />
+                    <span className="niteops-skeleton h-md w-50" />
+                </div>
             ) : timeline.length === 0 ? (
                 <p className="ticket-empty">No activity history is available.</p>
             ) : (

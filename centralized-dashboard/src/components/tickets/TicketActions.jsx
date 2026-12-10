@@ -31,18 +31,17 @@ const activeStatuses = [
 const VALID_NEXT_STATUS_OPTIONS = Object.freeze({
     assigned: ['in_progress'],
     reopened: ['in_progress'],
-    in_progress: ['resolving', 'waiting_client', 'waiting_internal', 'resolved'],
+    in_progress: ['waiting_client', 'waiting_internal', 'resolved'],
     resolving: ['resolved', 'in_progress', 'waiting_client', 'waiting_internal'],
-    waiting_client: ['in_progress', 'resolving', 'resolved'],
-    waiting_internal: ['in_progress', 'resolving', 'resolved']
+    waiting_client: ['in_progress', 'resolved'],
+    waiting_internal: ['in_progress', 'resolved']
 });
 
 const STATUS_OPTION_LABELS = Object.freeze({
     in_progress: 'In Progress',
-    resolving: 'Resolving',
-    waiting_client: 'Waiting for Client',
-    waiting_internal: 'Waiting Internally',
-    resolved: 'Resolved'
+    waiting_client: 'Pending User',
+    waiting_internal: 'Waiting Internal',
+    resolved: 'Pending Approval (Submit Resolution)'
 });
 
 const terminalStatuses = ['resolved', 'closed'];
@@ -209,7 +208,7 @@ export default function TicketActions({
         setDialogError('');
         setNotice('');
         if ((dialog === 'close' || dialog === 'review') && !isAdministrator) {
-            setDialogError('Only the Team Lead can review or perform final ticket closure.');
+            setDialogError('Only the Service Desk Admin can review or perform final ticket closure.');
             return;
         }
         const version = Number(ticket.version);
@@ -408,7 +407,7 @@ export default function TicketActions({
             setResolutionDetails('');
             setNotice(
                 progressStatus === 'resolved'
-                    ? 'Resolution submitted for Team Lead review.'
+                    ? 'Resolution submitted and moved to Pending Approval.'
                     : 'Ticket progress updated.'
             );
             window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
@@ -427,6 +426,22 @@ export default function TicketActions({
             setBusy(false);
         }
     }
+
+    const showNoAssignmentHint = !readOnly && isAdministrator && !isOtherTeamLead && isActive && !hasAssignment;
+    const showClosedHint = terminalStatuses.includes(ticket.status) && ticket.status === 'closed';
+    const hasActionCardContent = Boolean(
+        canAssign ||
+        canEdit ||
+        showReview ||
+        showReopen ||
+        showClose ||
+        isOtherTeamLead ||
+        readOnly ||
+        workspaceBusy ||
+        notice ||
+        showNoAssignmentHint ||
+        showClosedHint
+    );
 
     return (
         <>
@@ -499,7 +514,7 @@ export default function TicketActions({
                                 onChange={event => setInternalNote(event.target.value)}
                                 maxLength={10000}
                                 rows={2}
-                                placeholder="Operational notes restricted to assigned staff and owning Team Lead…"
+                                placeholder="Operational notes restricted to assigned Technician and owning Service Desk Admin…"
                                 disabled={busy || workspaceBusy}
                             />
                         </label>
@@ -519,6 +534,7 @@ export default function TicketActions({
                 </section>
             )}
 
+            {hasActionCardContent && (
             <section className="ticket-panel" aria-labelledby="ticket-actions-heading">
                 <div className="ticket-section-heading">
                     <div>
@@ -604,13 +620,15 @@ export default function TicketActions({
                     )}
                     {!readOnly && isAdministrator && !isOtherTeamLead && isActive && !hasAssignment && (
                         <p className="ticket-inline-hint">
-                            Assign this shared-queue ticket to yourself or an eligible active Team Member in {user.teamName || 'your team'} to establish ownership and begin work.
+                            Assign this shared-queue ticket to yourself or an eligible active Technician in {user.teamName || 'your support team'} to establish ownership and begin work.
                         </p>
                     )}
                     {terminalStatuses.includes(ticket.status) && ticket.status === 'closed' && (
                         <p className="ticket-inline-hint">Closed tickets are terminal and cannot be changed.</p>
                     )}
                 </div>
+            </section>
+            )}
 
             <FormDialog
                 open={Boolean(dialog)}
@@ -785,7 +803,6 @@ export default function TicketActions({
                     executeRequest(req);
                 }}
             />
-        </section>
         </>
     );
 }
@@ -865,11 +882,9 @@ function dialogTitle(dialog, status) {
     if (dialog === 'status') {
         return status === 'in_progress'
             ? 'Update ticket progress'
-            : status === 'resolving'
-                ? 'Mark as resolving'
-                : status === 'waiting_client'
-                    ? 'Mark as waiting for client'
-                    : 'Mark as waiting internally';
+            : status === 'waiting_client'
+                ? 'Mark as Pending User'
+                : 'Mark as Waiting Internal';
     }
     return 'Ticket action';
 }

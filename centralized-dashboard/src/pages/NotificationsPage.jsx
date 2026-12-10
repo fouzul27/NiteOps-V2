@@ -232,7 +232,14 @@ export default function NotificationsPage({ onNavigate }) {
             </div>
 
             {success && <p className="management-success" role="status">{success}</p>}
-            {error && <p className="management-error" role="alert">{error}</p>}
+            {error && (
+                <div className="management-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <span>{error}</span>
+                    <button type="button" className="management-button secondary" onClick={() => setRefresh(value => value + 1)}>
+                        Retry
+                    </button>
+                </div>
+            )}
 
             <section className="management-panel">
                 <div className="management-filters">
@@ -267,9 +274,11 @@ export default function NotificationsPage({ onNavigate }) {
                 </div>
 
                 {loading && notifications.length === 0 ? (
-                    <p className="management-inline-status" role="status">
-                        Loading notifications...
-                    </p>
+                    <div style={{ display: 'grid', gap: 10 }} role="status" aria-label="Loading notifications">
+                        <div className="niteops-skeleton niteops-skeleton-row" />
+                        <div className="niteops-skeleton niteops-skeleton-row" />
+                        <div className="niteops-skeleton niteops-skeleton-row" />
+                    </div>
                 ) : notifications.length === 0 ? (
                     <p className="management-empty">
                         {status === 'unread'

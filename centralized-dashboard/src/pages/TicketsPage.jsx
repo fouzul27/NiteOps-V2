@@ -601,7 +601,7 @@ export default function TicketsPage({
             const message = formatTicketError(error);
             if (isVersionConflict(error)) {
                 setQuickAssignTicket(null);
-                setListError(`${message} Another Team Lead may have already claimed this ticket. The queue has been refreshed.`);
+                setListError(`${message} Another Service Desk Admin may have already claimed this ticket. The queue has been refreshed.`);
                 refreshDirectory();
             } else {
                 setQuickAssignError(message);
@@ -635,7 +635,7 @@ export default function TicketsPage({
                     <h1>
                         {completedWorkMode
                             ? 'Completed Work'
-                            : user.role === 'team_member'
+                            : ['team_member', 'client'].includes(user.role)
                                 ? 'My Tickets'
                                 : 'Service Desk'}
                     </h1>
@@ -645,10 +645,10 @@ export default function TicketsPage({
                             : user.role === 'client'
                                 ? 'View and manage your support requests.'
                                 : user.role === 'team_member'
-                                    ? 'Work the tickets your Team Lead has assigned to you.'
+                                    ? 'Work the tickets assigned to you.'
                                     : user.role === 'administrator'
-                                        ? `${user.teamName ? `${user.teamName} — ` : ''}Manage the shared unassigned queue, your team tickets, and track peer team progress.`
-                                        : 'Monitor service desk tickets across organizations and support teams.'}
+                                        ? `${user.teamName ? `${user.teamName} — ` : ''}Manage the shared unassigned queue, your support team tickets, and pending approvals.`
+                                        : 'Monitor Service Desk tickets across organizations and support teams.'}
                     </p>
                 </div>
                 {canRequestCreation && (
@@ -689,7 +689,7 @@ export default function TicketsPage({
             {completedWorkMode && (
                 <div className="integration-tabs" role="group" aria-label="Completed ticket filter" style={{ marginBottom: '12px' }}>
                     {[
-                        ['resolved', 'Completed / Awaiting Review'],
+                        ['resolved', 'Pending Approval'],
                         ['closed', 'Closed']
                     ].map(([value, label]) => (
                         <button
@@ -706,13 +706,14 @@ export default function TicketsPage({
             )}
 
             {!completedWorkMode && user.role === 'administrator' && (
-                <div className="integration-tabs" role="tablist" aria-label="Team Lead ticket queues" style={{ marginBottom: '12px', flexWrap: 'wrap' }}>
+                <div className="integration-tabs" role="tablist" aria-label="Service Desk ticket queues" style={{ marginBottom: '12px', flexWrap: 'wrap' }}>
                     {[
                         ['all', 'All Tickets'],
-                        ['unassigned', 'Unassigned Tickets'],
-                        ['my_team', 'My Team Tickets'],
-                        ['other_teams', 'Assigned to Other Teams'],
-                        ['pending_review', 'Awaiting Review'],
+                        ['unassigned', 'Unassigned Queue'],
+                        ['my_team', 'My Support Team'],
+                        ['pending_review', 'Pending Approval'],
+                        ['sla_at_risk', 'SLA At Risk'],
+                        ['sla_breached', 'SLA Breached'],
                         ['closed', 'Closed Tickets']
                     ].map(([queueValue, queueLabel]) => (
                         <button
@@ -754,7 +755,14 @@ export default function TicketsPage({
                         teamsLoading={teamsLoading}
                     />
                 )}
-                {listError && <p className="ticket-error" role="alert">{listError}</p>}
+                {listError && (
+                    <div className="ticket-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                        <span>{listError}</span>
+                        <button type="button" className="management-button secondary compact" onClick={refreshDirectory}>
+                            <RefreshCw size={14} /> Retry
+                        </button>
+                    </div>
+                )}
                 <TicketTable
                     tickets={tickets}
                     loading={loading}
@@ -799,7 +807,7 @@ export default function TicketsPage({
                             required
                         >
                             <option value="">
-                                {quickAssignLoading ? 'Loading eligible team members…' : 'Select assignee'}
+                                {quickAssignLoading ? 'Loading eligible technicians…' : 'Select assignee'}
                             </option>
                             {quickAssignCandidates.map(candidate => (
                                 <option key={candidate.id} value={candidate.id}>

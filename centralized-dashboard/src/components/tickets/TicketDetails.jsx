@@ -142,11 +142,26 @@ export default function TicketDetails({
 
     if (loading && !ticket) {
         return (
-            <div className="tickets-page">
+            <div className="tickets-page" aria-busy="true" aria-label="Loading ticket workspace">
                 <button type="button" className="management-button secondary compact" onClick={onBack}>
                     <ArrowLeft size={16} /> Back to tickets
                 </button>
-                <p className="ticket-inline-status" role="status">Loading ticket workspace…</p>
+                <div className="ticket-panel niteops-skeleton-group">
+                    <span className="niteops-skeleton h-sm w-30" />
+                    <span className="niteops-skeleton h-lg w-70" />
+                    <span className="niteops-skeleton h-md w-50" />
+                </div>
+                <div className="ticket-detail-layout">
+                    <div className="ticket-panel niteops-skeleton-group">
+                        <span className="niteops-skeleton h-md w-50" />
+                        <span className="niteops-skeleton h-md w-100" />
+                        <span className="niteops-skeleton h-md w-90" />
+                    </div>
+                    <div className="ticket-panel niteops-skeleton-group">
+                        <span className="niteops-skeleton h-md w-70" />
+                        <span className="niteops-skeleton h-md w-100" />
+                    </div>
+                </div>
             </div>
         );
     }
@@ -185,7 +200,7 @@ export default function TicketDetails({
                 </button>
                 {activity && (
                     <span className="ticket-activity-counts">
-                        {activity.messageCount} messages · {activity.attachmentCount} attachments
+                        {activity.messageCount} {activity.messageCount === 1 ? 'message' : 'messages'} · {activity.attachmentCount} {activity.attachmentCount === 1 ? 'attachment' : 'attachments'}
                     </span>
                 )}
             </div>
@@ -212,7 +227,7 @@ export default function TicketDetails({
             {notice && <p className="ticket-success" role="status">{notice}</p>}
             {isOtherTeamLead && (
                 <p className="ticket-readonly-banner" role="status">
-                    Read-only shared visibility: This ticket is owned by <strong>{ticket.team_name || 'another support team'}</strong>. Only the owning Team Lead and assigned staff can perform operational actions or access private internal notes.
+                    Read-only view: This ticket is owned by <strong>{ticket.team_name || 'another support team'}</strong>. Only the owning Service Desk Admin and assigned Technician can perform operational actions or access internal notes.
                 </p>
             )}
 
@@ -223,6 +238,7 @@ export default function TicketDetails({
                     <div className="ticket-detail-badges">
                         <TicketStatusBadge status={ticket.status} reviewStatus={ticket.review_status} />
                         <TicketPriorityBadge priority={ticket.priority} />
+                        <TicketSLA ticket={ticket} badgeOnly />
                     </div>
                 </div>
             </header>
@@ -232,36 +248,30 @@ export default function TicketDetails({
             <div className="ticket-detail-layout">
                 <div className="ticket-detail-main">
                     <section className="ticket-panel" aria-labelledby="ticket-overview-heading">
-                        <h2 id="ticket-overview-heading">Ticket overview</h2>
+                        <h2 id="ticket-overview-heading">Ticket information</h2>
                         <dl className="ticket-detail-meta">
+                            <Meta label="Requester">{ticket.creator_name || '—'}</Meta>
                             <Meta label="Organization">
                                 {ticket.organization_name || '—'}
                                 {ticket.organization_code ? ` (${ticket.organization_code})` : ''}
                             </Meta>
-                            <Meta label="Assigned team">
+                            <Meta label="Category">{ticket.category || '—'}</Meta>
+                            <Meta label="Support team">
                                 {ticket.team_name || (user.role === 'client' ? 'Pending team assignment' : 'Unassigned (Shared Queue)')}
                             </Meta>
-                            <Meta label="Requester">{ticket.creator_name || '—'}</Meta>
-                            <Meta label="Assigned staff">{ticket.assignee_name || 'Unassigned'}</Meta>
+                            <Meta label="Assigned technician">{ticket.assignee_name || 'Unassigned'}</Meta>
+                            <Meta label="Last update">{formatTicketDate(ticket.updated_at)}</Meta>
+                            <Meta label="Impact">{formatTicketLabel(ticket.impact)}</Meta>
+                            <Meta label="Status">{formatTicketStatus(ticket.status, ticket.review_status)}</Meta>
                             {ticket.assigned_by_name && (
                                 <Meta label="Assigned by">{ticket.assigned_by_name}</Meta>
                             )}
                             {ticket.assigned_at && (
                                 <Meta label="Assigned at">{formatTicketDate(ticket.assigned_at)}</Meta>
                             )}
-                            <Meta label="Category">{ticket.category || '—'}</Meta>
-                            <Meta label="Impact">{formatTicketLabel(ticket.impact)}</Meta>
-                            <Meta label="Status">{formatTicketStatus(ticket.status, ticket.review_status)}</Meta>
-                            {ticket.review_status && (
-                                <Meta label="Review status">{formatTicketLabel(ticket.review_status)}</Meta>
-                            )}
                             <Meta label="Created">{formatTicketDate(ticket.created_at)}</Meta>
-                            <Meta label="Last updated">{formatTicketDate(ticket.updated_at)}</Meta>
                             {ticket.first_response_at && (
                                 <Meta label="First response">{formatTicketDate(ticket.first_response_at)}</Meta>
-                            )}
-                            {ticket.resolved_at && (
-                                <Meta label="Resolved">{formatTicketDate(ticket.resolved_at)}</Meta>
                             )}
                             {ticket.closed_at && (
                                 <Meta label="Closed">{formatTicketDate(ticket.closed_at)}</Meta>
@@ -269,17 +279,39 @@ export default function TicketDetails({
                         </dl>
                         <h3 className="ticket-description-heading">Description</h3>
                         <p className="ticket-description">{ticket.description}</p>
-                        {ticket.resolution && (
-                            <>
-                                <h3 className="ticket-description-heading">Resolution details</h3>
-                                <p className="ticket-description">{ticket.resolution}</p>
-                            </>
-                        )}
-                        {ticket.review_reason && (
-                            <>
-                                <h3 className="ticket-description-heading">Team Lead review feedback</h3>
-                                <p className="ticket-description">{ticket.review_reason}</p>
-                            </>
+                        {(ticket.resolution || ticket.review_status || ticket.review_reason) && (
+                            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--niteops-border, #C8D8E4)' }}>
+                                <h3 style={{ margin: '0 0 10px' }}>Resolution &amp; approval</h3>
+                                <dl className="ticket-detail-meta" style={{ marginTop: 0 }}>
+                                    {ticket.review_status && (
+                                        <Meta label="Review status">{formatTicketLabel(ticket.review_status)}</Meta>
+                                    )}
+                                    {ticket.resolved_at && (
+                                        <Meta label="Resolution date">{formatTicketDate(ticket.resolved_at)}</Meta>
+                                    )}
+                                    {ticket.resolved_by && (
+                                        <Meta label="Resolved by">{ticket.resolved_by_name || ticket.assignee_name || ticket.resolved_by}</Meta>
+                                    )}
+                                    {ticket.reviewed_at && (
+                                        <Meta label="Review date">{formatTicketDate(ticket.reviewed_at)}</Meta>
+                                    )}
+                                    {ticket.reviewed_by && (
+                                        <Meta label="Reviewed by">{ticket.reviewed_by_name || ticket.reviewed_by}</Meta>
+                                    )}
+                                </dl>
+                                {ticket.resolution && (
+                                    <>
+                                        <h4 className="ticket-description-heading">Resolution details</h4>
+                                        <p className="ticket-description">{ticket.resolution}</p>
+                                    </>
+                                )}
+                                {ticket.review_reason && (
+                                    <>
+                                        <h4 className="ticket-description-heading">Review reason</h4>
+                                        <p className="ticket-description">{ticket.review_reason}</p>
+                                    </>
+                                )}
+                            </div>
                         )}
                     </section>
                     <TicketConversation

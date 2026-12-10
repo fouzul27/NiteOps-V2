@@ -41,6 +41,9 @@ export function AuthProvider({ children }) {
     const [sessionError, setSessionError] =
         useState('');
 
+    const [sessionExpired, setSessionExpired] =
+        useState(false);
+
     const operation = useRef(0);
 
     const busy = useRef(false);
@@ -50,6 +53,7 @@ export function AuthProvider({ children }) {
         const current = ++operation.current;
 
         setSessionError('');
+        setSessionExpired(false);
 
         try {
 
@@ -107,6 +111,7 @@ export function AuthProvider({ children }) {
             operation.current++;
             setUser(null);
             setSessionError('');
+            setSessionExpired(true);
             setInitializing(false);
         };
 
@@ -136,6 +141,7 @@ export function AuthProvider({ children }) {
         const current = ++operation.current;
 
         setSessionError('');
+        setSessionExpired(false);
 
         try {
 
@@ -276,6 +282,7 @@ export function AuthProvider({ children }) {
                 user,
                 initializing,
                 sessionError,
+                sessionExpired,
                 isAuthenticated: Boolean(user),
                 mustChangePassword:
                     user?.mustChangePassword === true,

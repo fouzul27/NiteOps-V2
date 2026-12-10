@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import pool from '../src/config/database.js';
+import { assertTestDatabaseEnvironment } from './helpers/test-db.js';
 
 let passed = 0;
 let db;
@@ -34,54 +35,80 @@ async function reject(label, operation, code) {
 
 try {
 
-    if (
-        process.env.NODE_ENV !== 'development' ||
-        process.env.DB_NAME !== 'niteops_v2' ||
-        !['localhost', '127.0.0.1', '::1']
-            .includes(process.env.DB_HOST)
-    ) {
-        throw new Error(
-            'Tests require the local development database'
-        );
-    }
+    assertTestDatabaseEnvironment();
 
     db = await pool.connect();
 
     await db.query('BEGIN');
 
-    const fixture = await db.query(`
-        SELECT
-            o.id AS organization_id,
-            u.id AS administrator_id
-        FROM organizations o
-        JOIN users u
-          ON u.organization_id = o.id
-        WHERE u.role = 'administrator'
-          AND u.status = 'active'
-          AND o.status = 'active'
-        LIMIT 1
-    `);
+    const organizationId = randomUUID();
+    const teamId = randomUUID();
+    const administratorId = randomUUID();
+    const suffix = randomUUID().slice(0, 8);
 
-    assert.equal(fixture.rowCount, 1);
+    await db.query(`
+        INSERT INTO organizations (
+            id, code, name, email, status
+        )
+        VALUES ($1, $2, $3, $4, 'active')
+    `, [
+        organizationId,
+        `ATT-DB-${suffix}`,
+        `Attachment DB Test Org ${suffix}`,
+        `att-db-${suffix}@example.invalid`
+    ]);
 
-    const {
-        organization_id: organizationId,
-        administrator_id: administratorId
-    } = fixture.rows[0];
+    await db.query(`
+        INSERT INTO support_teams (
+            id, organization_id, name, status
+        )
+        VALUES ($1, $2, $3, 'active')
+    `, [
+        teamId,
+        organizationId,
+        `Attachment DB Team ${suffix}`
+    ]);
 
-    pass('Development test organization available');
+    await db.query(`
+        INSERT INTO users (
+            id, organization_id, team_id,
+            name, username, email,
+            password_hash, role,
+            status, must_change_password
+        )
+        VALUES (
+            $1, $2, $3,
+            'Attachment DB Test Admin', $4, $5,
+            'TEST_ONLY_INVALID_HASH',
+            'administrator', 'active', FALSE
+        )
+    `, [
+        administratorId,
+        organizationId,
+        teamId,
+        `att-db-admin-${suffix}`,
+        `att-db-admin-${suffix}@example.invalid`
+    ]);
+
+    pass('Isolated test organization and support team prepared');
 
     const ticketResult = await db.query(`
         INSERT INTO tickets (
             organization_id,
+            team_id,
             created_by,
+            assigned_to,
+            assigned_by,
+            assigned_at,
+            status,
             subject,
             description
         )
-        VALUES ($1, $2, $3, $4)
+        VALUES ($1, $2, $3, $3, $3, NOW(), 'assigned', $4, $5)
         RETURNING id, attachment_count, version, updated_at
     `, [
         organizationId,
+        teamId,
         administratorId,
         'Attachment database security test',
         'Temporary attachment security test ticket'

@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import pool from '../src/config/database.js';
+import { assertTestDatabaseEnvironment } from './helpers/test-db.js';
 
-const isolatedTestDbPattern = /^niteops_(?:[a-z0-9_]+_)?test_[0-9a-f]{32}$/;
-if (
-    !['localhost', '127.0.0.1', '::1'].includes(process.env.DB_HOST || '') ||
-    (
-        !(process.env.NODE_ENV === 'development' && process.env.DB_NAME === 'niteops_v2') &&
-        !(process.env.NODE_ENV === 'test' && isolatedTestDbPattern.test(process.env.DB_NAME || ''))
-    )
-) {
-    throw new Error('Database integrity tests require a local isolated test or development database');
-}
+assertTestDatabaseEnvironment();
 
 const db = await pool.connect();
 const suffix = randomUUID();

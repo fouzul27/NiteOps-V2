@@ -80,7 +80,7 @@ function actorTeamId(actor) {
 // SQL condition restricting which ticket rows a role may read.
 //
 //   Super Admin              null (optional org/team filters applied by caller)
-//   Team Lead                organization-wide shared queue + assigned team visibility
+//   Team Lead                organization shared queue + own-team tickets
 //                            (caller applies t.organization_id = scope.organizationId)
 //   Client                   only tickets they created inside their organization
 //   Team Member              only tickets assigned to them in their support team
@@ -103,7 +103,7 @@ export function ticketAccessCondition(
             if (!actor?.organization_id || !teamId) {
                 throw accessError('Ticket access denied');
             }
-            return `${alias}.organization_id = ${parameter(actor.organization_id)}`;
+            return `${alias}.organization_id = ${parameter(actor.organization_id)} AND (${alias}.team_id IS NULL OR ${alias}.team_id = ${parameter(teamId)})`;
 
         case ROLES.CLIENT:
             if (!actor?.organization_id) {

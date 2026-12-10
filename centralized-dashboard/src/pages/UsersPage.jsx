@@ -69,9 +69,9 @@ function UserActionForm({
     createRole = 'client'
 }) {
     const accountNoun = createRole === 'team_lead'
-        ? 'team lead'
+        ? 'Service Desk Admin'
         : createRole === 'team_member'
-            ? 'team member'
+            ? 'Technician'
             : 'client';
     const [form, setForm] = useState(() => ({
         organizationId: fixedOrganizationId || '',
@@ -202,7 +202,7 @@ function UserActionForm({
                 };
             } else if (isSuperAdmin && createRole === 'team_member') {
                 if (!form.teamId) {
-                    setError('Select an active support team for this team member.');
+                    setError('Select an active support team for this technician.');
                     return;
                 }
                 payload = {
@@ -266,9 +266,9 @@ function UserActionForm({
                 <>
                     <p className="management-muted">
                         {createRole === 'team_lead'
-                            ? 'Registers a new support team and its designated Team Lead atomically.'
+                            ? 'Registers a new support team and its designated Service Desk Admin atomically.'
                             : createRole === 'team_member'
-                                ? 'Registers a Team Member assigned to a single support team.'
+                                ? 'Registers a Technician assigned to a single support team.'
                                 : 'This client will be registered in your support team.'}
                     </p>
                     {isSuperAdmin && (
@@ -601,7 +601,7 @@ export default function UsersPage() {
 
                 if (isSuperAdmin && createRole === 'team_lead') {
                     await usersApi.createTeamLead(payload);
-                    setSuccess('Team Lead and support team registered successfully.');
+                    setSuccess('Service Desk Admin and support team registered successfully.');
                 } else if (isSuperAdmin && createRole === 'team_member') {
                     await teamsApi.createTeamMember(payload.teamId, {
                         name: payload.name,
@@ -609,7 +609,7 @@ export default function UsersPage() {
                         email: payload.email,
                         password: payload.password
                     });
-                    setSuccess('Team member account registered successfully.');
+                    setSuccess('Technician account registered successfully.');
                 } else {
                     const targetOrganizationId = currentUser.organizationId;
                     if (!targetOrganizationId) {
@@ -622,7 +622,7 @@ export default function UsersPage() {
 
                     if (createRole === 'team_member') {
                         await usersApi.createTeamMember(targetOrganizationId, payload);
-                        setSuccess('Team member account created successfully.');
+                        setSuccess('Technician account created successfully.');
                     } else {
                         await usersApi.createClient(targetOrganizationId, payload);
                         setSuccess('Client account created successfully.');
@@ -636,7 +636,7 @@ export default function UsersPage() {
                 const reassignedCount = Number(response?.data?.reassignedTicketsCount || 0);
                 setSuccess(
                     reassignedCount > 0
-                        ? `Account status updated successfully. ${reassignedCount} active ticket${reassignedCount === 1 ? ' was' : 's were'} automatically reassigned to the Team Lead.`
+                        ? `Account status updated successfully. ${reassignedCount} active ticket${reassignedCount === 1 ? ' was' : 's were'} automatically reassigned to the Service Desk Admin.`
                         : 'Account status updated successfully.'
                 );
             } else if (action === 'reset') {
@@ -686,9 +686,9 @@ export default function UsersPage() {
 
     const dialogTitle = {
         create: createRole === 'team_lead'
-            ? 'Register Team Lead & Team'
+            ? 'Register Service Desk Admin & Team'
             : createRole === 'team_member'
-                ? 'Add team member'
+                ? 'Add Technician'
                 : 'Create client account',
         edit: 'Edit profile',
         status: 'Change account status',
@@ -702,7 +702,7 @@ export default function UsersPage() {
                 <div>
                     <span className="management-eyebrow"><Users size={15} /> Administration</span>
                     <h1>User management</h1>
-                    <p>{isSuperAdmin ? 'Search users across organizations and manage client, team member and team lead access.' : 'Manage the team members and clients in your organization.'}</p>
+                    <p>{isSuperAdmin ? 'Search users across organizations and manage client, technician and service desk admin access.' : 'Manage the technicians and clients in your organization.'}</p>
                 </div>
                 {(isAdministrator || isSuperAdmin) && (
                     <div className="management-heading-actions">
@@ -717,7 +717,7 @@ export default function UsersPage() {
                                     setSuccess('');
                                 }}
                             >
-                                <UserPlus size={17} /> Register Team Lead
+                                <UserPlus size={17} /> Register Service Desk Admin
                             </button>
                         )}
                         <button
@@ -730,7 +730,7 @@ export default function UsersPage() {
                                 setSuccess('');
                             }}
                         >
-                            <UserPlus size={17} /> {isSuperAdmin ? 'Register Team Member' : 'Add team member'}
+                            <UserPlus size={17} /> {isSuperAdmin ? 'Register Technician' : 'Add Technician'}
                         </button>
                         {isAdministrator && (
                             <button
@@ -751,7 +751,14 @@ export default function UsersPage() {
             </div>
 
             {success && <p className="management-success" role="status">{success}</p>}
-            {loadError && <p className="management-error" role="alert">{loadError}</p>}
+            {loadError && (
+                <div className="management-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <span>{loadError}</span>
+                    <button type="button" className="management-button secondary" onClick={() => setRefresh(value => value + 1)}>
+                        Retry
+                    </button>
+                </div>
+            )}
 
             <section className="management-panel">
                 <div className="management-filters">
@@ -801,8 +808,8 @@ export default function UsersPage() {
                         <select value={filters.role} onChange={event => changeFilter('role', event.target.value)}>
                             <option value="all">All roles</option>
                             {isSuperAdmin && <option value="super_admin">Super Admin</option>}
-                            {isSuperAdmin && <option value="administrator">Team Lead</option>}
-                            <option value="team_member">Team Member</option>
+                            {isSuperAdmin && <option value="administrator">Service Desk Admin</option>}
+                            <option value="team_member">Technician</option>
                             <option value="client">Client</option>
                         </select>
                     </label>
@@ -842,7 +849,7 @@ export default function UsersPage() {
             <FormDialog open={Boolean(dialogAction)} title={dialogTitle} onClose={closeDialog} busy={busy}>
                 {dialogAction === 'details' ? (
                     detailsLoading ? (
-                        <p className="management-inline-status" role="status">Loading user details...</p>
+                        <div className="niteops-skeleton niteops-skeleton-block" role="status" aria-label="Loading user details" />
                     ) : (
                         <>
                             <UserDetails user={details} />

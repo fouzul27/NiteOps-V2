@@ -87,6 +87,19 @@ export async function getDashboard(
     return { data, errors };
 }
 
+export async function getDashboardOrganizations(params = {}, signal) {
+    const response = await apiRequest(
+        withQuery('/dashboard/organizations', params),
+        { signal }
+    );
+
+    if (response?.success !== true || !response.data) {
+        throw new Error('Invalid organization report response.');
+    }
+
+    return response.data;
+}
+
 export async function getDashboardTeams(params = {}, signal) {
     const response = await apiRequest(
         withQuery('/dashboard/teams', params),

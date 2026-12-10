@@ -3,19 +3,14 @@ import DataTable from '../management/DataTable.jsx';
 import TicketPriorityBadge from './TicketPriorityBadge.jsx';
 import TicketSLA from './TicketSLA.jsx';
 import TicketStatusBadge from './TicketStatusBadge.jsx';
-import {
-    formatTicketDate,
-    formatTicketLabel
-} from './ticketUtils.js';
+import { formatTicketDate } from './ticketUtils.js';
 
 const sortableColumns = [
-    ['ticketNumber', 'Ticket'],
+    ['ticketNumber', 'Ticket ID'],
     ['subject', 'Subject'],
     ['priority', 'Priority'],
-    ['impact', 'Impact'],
     ['status', 'Status'],
-    ['createdAt', 'Created'],
-    ['updatedAt', 'Last updated']
+    ['updatedAt', 'Last update']
 ];
 
 export default function TicketTable({
@@ -28,7 +23,8 @@ export default function TicketTable({
     user,
     onQuickAssign
 }) {
-    const isTeamLead = user?.role === 'administrator';
+    const isAdmin = user?.role === 'administrator';
+    const isStaff = user?.role === 'super_admin' || isAdmin;
     const isClient = user?.role === 'client';
 
     function heading(key, label) {
@@ -73,7 +69,12 @@ export default function TicketTable({
                 </button>
             )
         },
-        ...(user?.role === 'super_admin' ? [{
+        ...(!isClient ? [{
+            key: 'creator_name',
+            label: 'Requester',
+            render: row => row.creator_name || '—'
+        }] : []),
+        ...(isStaff ? [{
             key: 'organization_name',
             label: 'Organization',
             render: row => (
@@ -87,11 +88,6 @@ export default function TicketTable({
                 </span>
             )
         }] : []),
-        ...(!isClient ? [{
-            key: 'creator_name',
-            label: 'Client',
-            render: row => row.creator_name || '—'
-        }] : []),
         {
             key: 'priority',
             label: heading('priority', labels.priority),
@@ -104,37 +100,32 @@ export default function TicketTable({
         },
         {
             key: 'team_name',
-            label: 'Assigned team',
+            label: 'Support team',
             render: row => row.team_name
-                || (isClient ? 'Pending team assignment' : 'Unassigned (Shared)')
+                || (isClient ? 'Pending assignment' : 'Unassigned (Shared)')
         },
         ...(!isClient ? [{
             key: 'assignee_name',
-            label: 'Assigned staff',
+            label: 'Assigned technician',
             render: row => row.assignee_name || 'Unassigned'
         }] : []),
         {
-            key: 'created_at',
-            label: heading('createdAt', labels.createdAt),
-            render: row => formatTicketDate(row.created_at)
+            key: 'sla_status',
+            label: 'SLA',
+            render: row => <TicketSLA ticket={row} compact />
         },
         {
             key: 'updated_at',
             label: heading('updatedAt', labels.updatedAt),
             render: row => formatTicketDate(row.updated_at)
         },
-        ...(!isClient ? [{
-            key: 'sla_status',
-            label: 'SLA',
-            render: row => <TicketSLA ticket={row} compact />
-        }] : []),
         {
             key: 'view',
             label: 'Action',
             render: row => {
                 const isUnassigned = !row.team_id && !row.assigned_to;
-                const isOtherTeam = isTeamLead && row.team_id && row.team_id !== user?.teamId;
-                const canQuickAssign = isTeamLead && isUnassigned &&
+                const isOtherTeam = isAdmin && row.team_id && row.team_id !== user?.teamId;
+                const canQuickAssign = isAdmin && isUnassigned &&
                     !['resolved', 'closed'].includes(row.status) && onQuickAssign;
 
                 return (
@@ -165,7 +156,7 @@ export default function TicketTable({
                             }}
                             aria-label={`View ticket ${row.ticket_number}`}
                         >
-                            {canQuickAssign || isOtherTeam ? 'View' : 'View ticket'}
+                            View
                         </button>
                     </div>
                 );
@@ -178,9 +169,9 @@ export default function TicketTable({
             columns={columns}
             rows={tickets}
             loading={loading}
-            emptyMessage="No tickets match these filters."
+            emptyMessage="No tickets match the current filters."
             onRowClick={row => onOpen(row.id)}
-            getRowLabel={row => `View ticket ${row.ticket_number}: ${row.subject}`}
+            getRowLabel={row => `Open ticket ${row.ticket_number}: ${row.subject}`}
         />
     );
 }

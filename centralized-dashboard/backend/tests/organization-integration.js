@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import pool from '../src/config/database.js';
+import { verifyTestDatabaseConnection } from './helpers/test-db.js';
 import { registerOrganization } from '../src/services/organization.service.js';
 import { verifyPassword } from '../src/utils/password.js';
 
@@ -35,21 +36,8 @@ function pass(message) {
 }
 
 async function run() {
-    // Restrict testing to an isolated local test or development database
-    const database = await pool.query(
-        'SELECT current_database() AS name'
-    );
-
-    const isolatedTestDbPattern = /^niteops_(?:[a-z0-9_]+_)?test_[0-9a-f]{32}$/;
-    if (
-        !['localhost', '127.0.0.1', '::1'].includes(process.env.DB_HOST || '') ||
-        (
-            !(process.env.NODE_ENV === 'development' && database.rows[0].name === 'niteops_v2') &&
-            !(process.env.NODE_ENV === 'test' && isolatedTestDbPattern.test(database.rows[0].name))
-        )
-    ) {
-        throw new Error('Tests require an isolated local test or development database');
-    }
+    // Restrict testing to an isolated local test or CI database
+    await verifyTestDatabaseConnection(pool);
 
     const actor = await pool.query(`
         SELECT id FROM users

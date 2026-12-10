@@ -29,7 +29,8 @@ export default function BrandLogo({
           width: '100%',
           height: '100%',
           objectFit: 'contain',
-          display: 'block'
+          display: 'block',
+          filter: 'drop-shadow(0 1px 2px rgba(31, 41, 55, 0.35))'
         }}
       />
     </div>

@@ -90,40 +90,208 @@ function Unprotect-DemoSecret([string]$cipher) {
     finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
 }
 
-try {
-    # Pre-flight: clear stale NiteOps demo listeners (or fail fast on unrelated port conflicts) BEFORE touching data.
-    $postmasterPid = Join-Path $DataDir 'postmaster.pid'
-    if (Test-Path $postmasterPid) {
-        Write-Host "Stopping existing PostgreSQL instance for '$DataDir'..."
-        & (Join-Path $PgBin 'pg_ctl.exe') -D $DataDir stop -m fast 2>$null | Out-Null
-        Start-Sleep -Milliseconds 300
+function Normalize-FilesystemPath([string]$pathValue) {
+    if ([string]::IsNullOrWhiteSpace($pathValue)) { return '' }
+    try {
+        return [System.IO.Path]::GetFullPath($pathValue.Trim()).TrimEnd('\', '/').ToLowerInvariant()
+    } catch {
+        return $pathValue.Trim().Replace('/', '\').TrimEnd('\').ToLowerInvariant()
+    }
+}
+
+function Invoke-PgCtl {
+    param(
+        [string[]]$Arguments
+    )
+
+    $pgCtlPath = Join-Path $PgBin 'pg_ctl.exe'
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $outputLines = @()
+    try {
+        if ($Arguments -contains 'start') {
+            # Avoid -Wait and pipeline capture on `pg_ctl start`: on Windows PowerShell 5.1,
+            # Start-Process -Wait or pipeline capture waits on the detached postgres.exe handles.
+            $quotedArgs = ($Arguments | ForEach-Object {
+                if ($_ -match '\s') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ }
+            }) -join ' '
+            $proc = Start-Process -FilePath $pgCtlPath -ArgumentList $quotedArgs -PassThru -WindowStyle Hidden
+            for ($w = 0; $w -lt 120 -and -not $proc.HasExited; $w++) {
+                Start-Sleep -Milliseconds 250
+            }
+            if (-not $proc.HasExited) {
+                throw "pg_ctl start timed out after 30 seconds while waiting for PostgreSQL startup."
+            }
+            $exitCode = $proc.ExitCode
+        } else {
+            $outputLines = & $pgCtlPath @Arguments 2>&1
+            $exitCode = $LASTEXITCODE
+        }
+    } finally {
+        $ErrorActionPreference = $prevPref
     }
 
-    $occupied = Get-NetTCPConnection -LocalPort $DbPort, $BackendPort, $FrontendPort -State Listen -ErrorAction SilentlyContinue
-    if ($occupied) {
+    $stdoutLines = @()
+    $stderrLines = @()
+    foreach ($item in @($outputLines)) {
+        if ($item -is [System.Management.Automation.ErrorRecord]) {
+            $stderrLines += $item.ToString()
+        } elseif ($null -ne $item) {
+            $stdoutLines += $item.ToString()
+        }
+    }
+
+    return [PSCustomObject]@{
+        ExitCode = $exitCode
+        StdOut = ($stdoutLines -join "`n").Trim()
+        StdErr = ($stderrLines -join "`n").Trim()
+    }
+}
+
+function Get-ProcessCommandLineSafe([int]$processId) {
+    try {
+        $cim = Get-CimInstance Win32_Process -Filter "ProcessId = $processId" -ErrorAction Stop
+        if ($cim -and $cim.CommandLine) { return "$($cim.CommandLine)" }
+    } catch {}
+    return ''
+}
+
+function Get-PostgresProcessesForDataDir([string]$targetDataDir) {
+    $normTarget = Normalize-FilesystemPath $targetDataDir
+    $slashTarget = $normTarget.Replace('\', '/')
+    try {
+        $procs = Get-CimInstance Win32_Process -Filter "Name = 'postgres.exe'" -ErrorAction Stop
+        if ($procs) {
+            return @($procs | Where-Object {
+                $cmd = "$($_.CommandLine)".ToLowerInvariant()
+                $cmd.Contains($normTarget) -or $cmd.Contains($slashTarget)
+            })
+        }
+    } catch {}
+    return @()
+}
+
+function Test-LocalPortListening([int]$port) {
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $iar = $client.BeginConnect('127.0.0.1', $port, $null, $null)
+        if ($iar.AsyncWaitHandle.WaitOne(200, $false)) {
+            $client.EndConnect($iar)
+            return $true
+        }
+        return $false
+    } catch {
+        return $false
+    } finally {
+        $client.Close()
+    }
+}
+
+try {
+    # Pre-flight: inspect postmaster.pid carefully before touching any lock file or process.
+    $normalizedDataDir = Normalize-FilesystemPath $DataDir
+    $postmasterPid = Join-Path $DataDir 'postmaster.pid'
+    if (Test-Path $postmasterPid) {
+        $pidLines = @(Get-Content -Path $postmasterPid -ErrorAction Stop)
+        $rawPid = if ($pidLines.Count -ge 1) { "$($pidLines[0])".Trim() } else { '' }
+        $pidDataDir = if ($pidLines.Count -ge 2) { Normalize-FilesystemPath "$($pidLines[1])" } else { '' }
+        $pidPortText = if ($pidLines.Count -ge 4) { "$($pidLines[3])".Trim() } else { '' }
+
+        if ($pidDataDir -and $pidDataDir -ne $normalizedDataDir) {
+            throw "PostgreSQL lock file '$postmasterPid' references a different data directory ('$($pidLines[1])' != '$DataDir'). Refusing to modify or stop an unrelated cluster."
+        }
+        if ($pidPortText -and $pidPortText -match '^\d+$' -and ([int]$pidPortText -ne $DbPort)) {
+            throw "PostgreSQL lock file '$postmasterPid' references port $pidPortText instead of configured demo port $DbPort. Refusing to modify or stop an unrelated cluster."
+        }
+
+        $matchedPostgresProc = $null
+        if ($rawPid -match '^\d+$') {
+            $parsedPid = [int]$rawPid
+            $osProc = Get-Process -Id $parsedPid -ErrorAction SilentlyContinue
+            if ($osProc -and $osProc.ProcessName -match '^postgres$') {
+                $cmdLower = (Get-ProcessCommandLineSafe $parsedPid).ToLowerInvariant()
+                $slashTarget = $normalizedDataDir.Replace('\', '/')
+                if (-not $cmdLower -or $cmdLower.Contains($normalizedDataDir) -or $cmdLower.Contains($slashTarget)) {
+                    $matchedPostgresProc = $osProc
+                } else {
+                    throw "PID $parsedPid in '$postmasterPid' belongs to an unrelated PostgreSQL process ($cmdLower). Refusing to stop it."
+                }
+            }
+        }
+
+        $pgCtlStatus = Invoke-PgCtl -Arguments @('-D', $DataDir, 'status')
+        $activeDirProcs = Get-PostgresProcessesForDataDir $DataDir
+
+        if ($matchedPostgresProc -or $pgCtlStatus.ExitCode -eq 0 -or $activeDirProcs.Count -gt 0) {
+            Write-Host "Stopping existing active demo PostgreSQL instance for '$DataDir' (PID $rawPid)..."
+            $stopRes = Invoke-PgCtl -Arguments @('-D', $DataDir, 'stop', '-m', 'fast')
+            if ($stopRes.ExitCode -ne 0) {
+                throw "Failed to stop active demo PostgreSQL instance (exit $($stopRes.ExitCode)): $($stopRes.StdErr). Lock file preserved. Recovery: inspect '$pgLogFile' or stop PID $rawPid safely before retrying."
+            }
+            for ($w = 0; $w -lt 20 -and (Test-Path $postmasterPid); $w++) {
+                Start-Sleep -Milliseconds 200
+            }
+            if (Test-Path $postmasterPid) {
+                throw "Active PostgreSQL stopped but '$postmasterPid' still exists. Check running postgres.exe processes before removing or backing up the lock file."
+            }
+        } else {
+            $staleStamp = Get-Date -Format 'yyyyMMddHHmmss'
+            $staleBackup = Join-Path $DataDir "postmaster.pid.stale-$staleStamp.bak"
+            Write-Host "Confirmed stale PostgreSQL PID file ('$postmasterPid', PID '$rawPid' not active). Preserving backup at '$staleBackup'..."
+            Move-Item -Path $postmasterPid -Destination $staleBackup -Force
+        }
+    }
+
+    $occupied = $null
+    $cimAvailable = $true
+    try {
+        $occupied = Get-NetTCPConnection -LocalPort $DbPort, $BackendPort, $FrontendPort -State Listen -ErrorAction Stop
+    } catch {
+        $cimAvailable = $false
+    }
+
+    if ($cimAvailable -and $occupied) {
         $ownPids = $occupied | Select-Object -ExpandProperty OwningProcess -Unique
         foreach ($procId in $ownPids) {
-            $procInfo = Get-CimInstance Win32_Process -Filter "ProcessId = $procId" -ErrorAction SilentlyContinue
-            $cmdLine = if ($procInfo) { "$($procInfo.CommandLine)" } else { '' }
-            $isNiteOpsDemo = $cmdLine -match 'src/server\.js|vite\.js|demo_pg_data|start-local-demo\.ps1'
-            if (-not $isNiteOpsDemo) {
-                throw "Port conflict: non-NiteOps process PID $procId ($($procInfo.Name)) is already listening on one of ports $DbPort, $BackendPort, $FrontendPort."
+            $osProc = Get-Process -Id $procId -ErrorAction SilentlyContinue
+            $procName = if ($osProc) { $osProc.ProcessName } else { 'unknown' }
+            $cmdLine = Get-ProcessCommandLineSafe $procId
+            $slashTarget = $normalizedDataDir.Replace('\', '/')
+            $isDemoPostgres = $procName -match '^postgres$' -and (
+                $cmdLine.ToLowerInvariant().Contains($normalizedDataDir) -or
+                $cmdLine.ToLowerInvariant().Contains($slashTarget)
+            )
+            $isDemoNode = $procName -match '^node$' -and (
+                $cmdLine -match 'src/server\.js|vite\.js'
+            )
+            if (-not ($isDemoPostgres -or $isDemoNode)) {
+                throw "Port conflict: unrelated process PID $procId ($procName) is already listening on one of ports $DbPort, $BackendPort, $FrontendPort. Stop the conflicting process or choose unused -DbPort/-BackendPort/-FrontendPort values."
             }
-            Write-Host "Stopping stale NiteOps demo process PID $procId ($($procInfo.Name))..."
+            if ($isDemoPostgres) {
+                throw "PostgreSQL process PID $procId for '$DataDir' is still listening on port $DbPort. Run 'pg_ctl -D `"$DataDir`" stop -m fast' and retry."
+            }
+            Write-Host "Stopping stale NiteOps demo process PID $procId ($procName)..."
             Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
         }
-        # Also stop older stale parent start-local-demo.ps1 wrappers if still waiting
-        $selfProc = Get-CimInstance Win32_Process -Filter "ProcessId = $PID" -ErrorAction SilentlyContinue
-        $selfParent = if ($selfProc) { $selfProc.ParentProcessId } else { 0 }
-        Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
-            Where-Object {
-                $_.ProcessId -ne $PID -and
-                $_.ProcessId -ne $selfParent -and
-                $_.CommandLine -match 'start-local-demo\.ps1' -and
-                ($null -eq $selfProc -or $_.CreationDate -lt $selfProc.CreationDate)
-            } |
-            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        try {
+            $selfProc = Get-CimInstance Win32_Process -Filter "ProcessId = $PID" -ErrorAction Stop
+            $selfParent = if ($selfProc) { $selfProc.ParentProcessId } else { 0 }
+            Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction Stop |
+                Where-Object {
+                    $_.ProcessId -ne $PID -and
+                    $_.ProcessId -ne $selfParent -and
+                    $_.CommandLine -match 'start-local-demo\.ps1' -and
+                    ($null -eq $selfProc -or $_.CreationDate -lt $selfProc.CreationDate)
+                } |
+                ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        } catch {}
         Start-Sleep -Milliseconds 500
+    } elseif (-not $cimAvailable) {
+        foreach ($p in @($DbPort, $BackendPort, $FrontendPort)) {
+            if (Test-LocalPortListening $p) {
+                throw "Port conflict: port $p is already in use on 127.0.0.1. Stop the existing listener or pass unused -DbPort/-BackendPort/-FrontendPort values."
+            }
+        }
     }
 
     if ($ResetDatabase -and (Test-Path $DataDir)) {
@@ -165,9 +333,19 @@ try {
     }
 
     Write-Host "Starting isolated PostgreSQL cluster on 127.0.0.1:$DbPort..."
-    & (Join-Path $PgBin 'pg_ctl.exe') -D $DataDir -l $pgLogFile -o "-p $DbPort -h 127.0.0.1" start
-    if ($LASTEXITCODE -ne 0) { throw "pg_ctl start failed with exit code $LASTEXITCODE" }
+    $startRes = Invoke-PgCtl -Arguments @('-D', $DataDir, '-l', $pgLogFile, '-o', "-p $DbPort -h 127.0.0.1", 'start')
+    if ($startRes.ExitCode -ne 0) {
+        throw "PostgreSQL failed to start (exit code $($startRes.ExitCode)): $($startRes.StdErr). Recovery: inspect '$pgLogFile' and verify port $DbPort is free and '$DataDir' permissions are intact."
+    }
     $pgStarted = $true
+
+    $pgIsReadyExe = Join-Path $PgBin 'pg_isready.exe'
+    if (Test-Path $pgIsReadyExe) {
+        & $pgIsReadyExe -h 127.0.0.1 -p $DbPort -U $migUser -q
+        if ($LASTEXITCODE -ne 0) {
+            throw "PostgreSQL started but failed pg_isready on 127.0.0.1:$DbPort. Inspect '$pgLogFile'."
+        }
+    }
 
     $env:PGPASSWORD = $migPass
     $dbExists = & (Join-Path $PgBin 'psql.exe') -h 127.0.0.1 -p $DbPort -U $migUser -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$DbName';"
@@ -194,99 +372,24 @@ try {
         Remove-Item Env:DB_USER -ErrorAction SilentlyContinue
         Remove-Item Env:DB_PASSWORD -ErrorAction SilentlyContinue
 
-        Write-Host 'Applying database migrations (001-022) with migration role...'
+        Write-Host 'Applying database migrations (001-023) with migration role...'
         node database/migrate.js
         if ($LASTEXITCODE -ne 0) { throw "Migrations failed with exit code $LASTEXITCODE" }
-
-        $superCheck = & (Join-Path $PgBin 'psql.exe') -h 127.0.0.1 -p $DbPort -U $migUser -d $DbName -tAc "SELECT COUNT(*) FROM users WHERE role = 'super_admin';"
-        if ($superCheck -eq '0') {
-            Write-Host 'Seeding synthetic demo organization, two support teams, and demo users...'
-            $superPass = New-RandomPassword
-            $leadAPass = New-RandomPassword
-            $leadBPass = New-RandomPassword
-            $memberAPass = New-RandomPassword
-            $clientAPass = New-RandomPassword
-
-            $env:DEMO_SUPER_PASS = $superPass
-            $env:DEMO_LEAD_A_PASS = $leadAPass
-            $env:DEMO_LEAD_B_PASS = $leadBPass
-            $env:DEMO_MEMBER_A_PASS = $memberAPass
-            $env:DEMO_CLIENT_A_PASS = $clientAPass
-
-            $dbUri = ([System.Uri](Join-Path $backendDir 'src\config\database.js')).AbsoluteUri
-            $pwUri = ([System.Uri](Join-Path $backendDir 'src\utils\password.js')).AbsoluteUri
-            $seedTemplate = @'
-import { randomUUID } from 'node:crypto';
-import pool from '__DB_URI__';
-import { hashPassword } from '__PW_URI__';
-
-const orgId = randomUUID();
-const teamAId = randomUUID();
-const teamBId = randomUUID();
-const superId = randomUUID();
-const leadAId = randomUUID();
-const leadBId = randomUUID();
-const memberAId = randomUUID();
-const clientAId = randomUUID();
-const licenseId = randomUUID();
-
-const hashes = {
-  super: await hashPassword(process.env.DEMO_SUPER_PASS),
-  leadA: await hashPassword(process.env.DEMO_LEAD_A_PASS),
-  leadB: await hashPassword(process.env.DEMO_LEAD_B_PASS),
-  memberA: await hashPassword(process.env.DEMO_MEMBER_A_PASS),
-  clientA: await hashPassword(process.env.DEMO_CLIENT_A_PASS)
-};
-
-const client = await pool.connect();
-try {
-  await client.query('BEGIN');
-  await client.query("INSERT INTO users (id, organization_id, team_id, name, username, email, password_hash, role, status, must_change_password) VALUES ($1, NULL, NULL, 'Demo Super Admin', 'demo.super', 'demo.super@niteops.local', $2, 'super_admin', 'active', TRUE)", [superId, hashes.super]);
-  await client.query("INSERT INTO organizations (id, code, name, email, status) VALUES ($1, 'DEMO-NSK', 'NiteOps Demo Corp', 'ops@niteops-demo.local', 'active')", [orgId]);
-  await client.query("INSERT INTO organization_licenses (id, organization_id, starts_at, expires_at, max_users, created_by) VALUES ($1, $2, NOW() - INTERVAL '1 day', NOW() + INTERVAL '365 days', 50, $3)", [licenseId, orgId, superId]);
-  await client.query("INSERT INTO support_teams (id, organization_id, name, description, status) VALUES ($1, $3, 'Team Alpha', 'Primary support engineering team', 'active'), ($2, $3, 'Team Beta', 'Secondary isolated support team', 'active')", [teamAId, teamBId, orgId]);
-  await client.query("INSERT INTO users (id, organization_id, team_id, name, username, email, password_hash, role, status, must_change_password) VALUES ($1, $5, $6, 'Alpha Team Lead', 'lead.alpha', 'lead.alpha@niteops.local', $8, 'administrator', 'active', TRUE), ($2, $5, $7, 'Beta Team Lead', 'lead.beta', 'lead.beta@niteops.local', $9, 'administrator', 'active', TRUE), ($3, $5, $6, 'Alpha Engineer', 'member.alpha', 'member.alpha@niteops.local', $10, 'team_member', 'active', TRUE), ($4, $5, $6, 'Alpha Client', 'client.alpha', 'client.alpha@niteops.local', $11, 'client', 'active', TRUE)", [leadAId, leadBId, memberAId, clientAId, orgId, teamAId, teamBId, hashes.leadA, hashes.leadB, hashes.memberA, hashes.clientA]);
-  await client.query('COMMIT');
-} catch (err) {
-  await client.query('ROLLBACK');
-  throw err;
-} finally {
-  client.release();
-  await pool.end();
-}
-'@
-            $seedScript = $seedTemplate.Replace('__DB_URI__', $dbUri).Replace('__PW_URI__', $pwUri)
-            $tempSeed = Join-Path $demoStateDir 'seed-demo.mjs'
-            Set-Content -Path $tempSeed -Value $seedScript -Encoding UTF8
-            try {
-                node $tempSeed
-                if ($LASTEXITCODE -ne 0) { throw "Demo seed failed ($LASTEXITCODE)" }
-            } finally {
-                Remove-Item -Force $tempSeed -ErrorAction SilentlyContinue
-                Remove-Item Env:DEMO_SUPER_PASS, Env:DEMO_LEAD_A_PASS, Env:DEMO_LEAD_B_PASS, Env:DEMO_MEMBER_A_PASS, Env:DEMO_CLIENT_A_PASS -ErrorAction SilentlyContinue
-            }
-
-            $credText = @"
-NiteOps V2 Local Demo Temporary Accounts (Generated $(Get-Date -Format 'o'))
-Target DB: 127.0.0.1:$DbPort / $DbName
-Browser URL: http://127.0.0.1:$FrontendPort
-Note: First-login mandatory password change and MFA policies remain enforced.
-
-- Super Admin : demo.super@niteops.local   | Password: $superPass
-- Team Lead A : lead.alpha@niteops.local   | Password: $leadAPass   (Team Alpha)
-- Team Lead B : lead.beta@niteops.local    | Password: $leadBPass   (Team Beta)
-- Team Member : member.alpha@niteops.local | Password: $memberAPass (Team Alpha)
-- Client A    : client.alpha@niteops.local | Password: $clientAPass (Team Alpha)
-"@
-            Set-Content -Path $credentialsFile -Value $credText -Encoding UTF8
-            Write-Host "Synthetic demo accounts created. Temporary credentials saved locally outside repository: $credentialsFile"
-        }
 
         Remove-Item Env:DB_MIGRATION_MODE, Env:DB_MIGRATION_USER, Env:DB_MIGRATION_PASSWORD, Env:PGPASSWORD -ErrorAction SilentlyContinue
         $env:DB_USER = $runUser
         $env:DB_PASSWORD = $runPass
+
+        Write-Host 'Initializing idempotent synthetic demo data...'
+        $env:DEMO_ENV_ENABLED = 'true'
+        $env:DEMO_CREDENTIALS_FILE = $credentialsFile
+        node scripts/initialize-demo.js
+        if ($LASTEXITCODE -ne 0) { throw "Demo initialization failed ($LASTEXITCODE)" }
+        Remove-Item Env:DEMO_ENV_ENABLED, Env:DEMO_CREDENTIALS_FILE -ErrorAction SilentlyContinue
+        Write-Host "Synthetic demo data initialized. Credentials saved locally outside repository: $credentialsFile"
+
         $env:PORT = "$BackendPort"
-        $env:FRONTEND_ORIGIN = "http://127.0.0.1:$FrontendPort"
+        $env:FRONTEND_ORIGIN = "http://localhost:$FrontendPort"
         $env:JWT_SECRET = $jwtSecret
         $env:JWT_EXPIRES_IN = '1h'
         $env:MFA_ENCRYPTION_KEY = $mfaKey
@@ -318,9 +421,9 @@ Note: First-login mandatory password change and MFA policies remain enforced.
         }
         Write-Host "Verified backend /api/health and /api/ready on http://127.0.0.1:$BackendPort"
 
-        Write-Host "Starting Vite frontend server on http://127.0.0.1:$FrontendPort..."
+        Write-Host "Starting Vite frontend server on http://localhost:$FrontendPort..."
         $viteBin = Join-Path $frontendDir 'node_modules\vite\bin\vite.js'
-        $frontendProc = Start-Process -FilePath 'node' -ArgumentList "`"$viteBin`" --host 127.0.0.1 --port $FrontendPort --strictPort" -WorkingDirectory $frontendDir -RedirectStandardOutput $frontendOutLog -RedirectStandardError $frontendErrLog -PassThru -WindowStyle Hidden
+        $frontendProc = Start-Process -FilePath 'node' -ArgumentList "`"$viteBin`" --host localhost --port $FrontendPort --strictPort" -WorkingDirectory $frontendDir -RedirectStandardOutput $frontendOutLog -RedirectStandardError $frontendErrLog -PassThru -WindowStyle Hidden
 
         $feReady = $false
         for ($i = 0; $i -lt 30; $i++) {
@@ -329,7 +432,7 @@ Note: First-login mandatory password change and MFA policies remain enforced.
                 throw "Frontend Vite process exited prematurely (exit code $($frontendProc.ExitCode)). Inspect logs: $frontendErrLog"
             }
             try {
-                $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$FrontendPort/" -UseBasicParsing -TimeoutSec 2
+                $resp = Invoke-WebRequest -Uri "http://localhost:$FrontendPort/" -UseBasicParsing -TimeoutSec 2
                 if ($resp.StatusCode -eq 200) {
                     $feReady = $true
                     break
@@ -337,11 +440,11 @@ Note: First-login mandatory password change and MFA policies remain enforced.
             } catch {}
         }
         if (-not $feReady) {
-            throw "Frontend dev server failed to start on port $FrontendPort. Inspect logs: $frontendErrLog"
+            throw "Frontend dev server failed to start on http://localhost:$FrontendPort. Inspect logs: $frontendErrLog"
         }
 
         Write-Host "`nNiteOps Demo Environment Running:"
-        Write-Host "  Browser URL : http://127.0.0.1:$FrontendPort"
+        Write-Host "  Browser URL : http://localhost:$FrontendPort"
         Write-Host "  Backend API : http://127.0.0.1:$BackendPort (DB: 127.0.0.1:$DbPort/$DbName as $runUser)"
         Write-Host "  Credentials : $credentialsFile"
 
@@ -372,6 +475,12 @@ Note: First-login mandatory password change and MFA policies remain enforced.
         try { $backendProc.WaitForExit(3000) | Out-Null } catch {}
     }
     if ($pgStarted) {
-        & (Join-Path $PgBin 'pg_ctl.exe') -D $DataDir stop -m fast | Out-Null
+        $pgStatus = Invoke-PgCtl -Arguments @('-D', $DataDir, 'status')
+        if ($pgStatus.ExitCode -eq 0) {
+            $stopOut = Invoke-PgCtl -Arguments @('-D', $DataDir, 'stop', '-m', 'fast')
+            if ($stopOut.ExitCode -ne 0) {
+                Write-Warning "PostgreSQL clean shutdown returned exit $($stopOut.ExitCode): $($stopOut.StdErr)"
+            }
+        }
     }
 }

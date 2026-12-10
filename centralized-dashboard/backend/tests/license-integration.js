@@ -4,6 +4,10 @@ import { randomUUID, randomBytes } from 'node:crypto';
 
 import pool from '../src/config/database.js';
 import {
+    assertTestCleanupAllowed,
+    verifyTestDatabaseConnection
+} from './helpers/test-db.js';
+import {
     getLicenseDetails,
     renewLicense,
     suspendLicense,
@@ -25,20 +29,8 @@ function pass(name) {
 }
 
 try {
-    // Prevent accidental execution against production
-    const isolatedTestDbPattern = /^niteops_(?:[a-z0-9_]+_)?test_[0-9a-f]{32}$/;
-    assert.ok(
-        ['localhost', '127.0.0.1', '::1'].includes(process.env.DB_HOST || '')
-    );
-
-    const database = await pool.query(
-        'SELECT current_database() AS name'
-    );
-
-    assert.ok(
-        (process.env.NODE_ENV === 'development' && database.rows[0].name === 'niteops_v2') ||
-        (process.env.NODE_ENV === 'test' && isolatedTestDbPattern.test(database.rows[0].name))
-    );
+    // Prevent accidental execution against production or demo databases
+    await verifyTestDatabaseConnection(pool);
 
     // Find the existing Super Admin
     const actor = await pool.query(`
@@ -1073,6 +1065,7 @@ try {
             const client = await pool.connect();
 
             try {
+                await assertTestCleanupAllowed(client);
                 await client.query('BEGIN');
 
                 // Confirm this is our temporary fixture

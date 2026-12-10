@@ -6,114 +6,120 @@
     padding: 32px 20px;
     background:
         radial-gradient(
-            ellipse at 50% 15%,
-            rgba(0, 214, 208, .07),
-            transparent 55%
+            ellipse at 50% 0%,
+            rgba(82, 171, 152, 0.14),
+            transparent 58%
         ),
-        #080F1C;
-    color: #F1F5F9;
-    font-family: 'Outfit', system-ui, sans-serif;
+        var(--niteops-bg, #F2F2F2);
+    color: var(--niteops-text, #1F2937);
+    font-family: var(--niteops-font-sans, 'Inter', sans-serif);
 }
 
 .v2-auth-container {
     width: 100%;
-    max-width: 420px;
+    max-width: 440px;
 }
 
 .v2-auth-brand {
     text-align: center;
-    margin-bottom: 28px;
+    margin-bottom: 24px;
 }
 
 .v2-auth-brand img {
     display: block;
-    width: min(280px, 100%);
+    width: min(260px, 85%);
     max-width: 100%;
     height: auto;
     object-fit: contain;
     margin: 0 auto;
+    filter: drop-shadow(0 1px 3px rgba(31, 41, 55, 0.32));
 }
 
 .v2-auth-brand p {
-    margin: 10px 0 0;
-    font-size: 10px;
+    margin: 12px 0 0;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 2px;
-    color: #94A3B8;
+    letter-spacing: 1.8px;
+    color: var(--niteops-primary, #2B6777);
+    text-transform: uppercase;
 }
 
 .v2-login-brand p {
-    margin-top: 16px;
+    margin-top: 14px;
 }
 
 .v2-auth-card {
     padding: 32px;
-    background: #14243A;
-    border: 1px solid #24364D;
+    background: var(--niteops-surface, #FFFFFF);
+    border: 1px solid var(--niteops-border, #C8D8E4);
     border-radius: 16px;
-    box-shadow: 0 24px 70px rgba(0, 0, 0, .25);
+    box-shadow: var(--niteops-shadow-lg, 0 24px 60px -12px rgb(15 23 42 / 14%));
 }
 
 .v2-auth-heading {
-    margin-bottom: 28px;
+    margin-bottom: 24px;
 }
 
 .v2-auth-heading h1 {
-    font-size: 27px;
-    font-weight: 700;
-    letter-spacing: -.6px;
+    font-family: var(--niteops-font-display, 'Plus Jakarta Sans', sans-serif);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--niteops-text, #1F2937);
     margin: 0 0 8px;
 }
 
 .v2-auth-heading p {
     font-size: 14px;
-    color: #94A3B8;
+    color: var(--niteops-text-secondary, #64748B);
     margin: 0;
     line-height: 1.5;
 }
 
 .v2-auth-field {
-    margin-bottom: 20px;
+    margin-bottom: 18px;
 }
 
 .v2-auth-field label {
     display: block;
-    margin-bottom: 8px;
+    margin-bottom: 7px;
     font-size: 13px;
     font-weight: 500;
+    color: var(--niteops-text, #1F2937);
 }
 
 .v2-auth-input {
     display: flex;
     align-items: center;
-    gap: 11px;
-    padding: 0 13px;
-    min-height: 48px;
-    background: #0B1423;
-    border: 1px solid #334155;
+    gap: 10px;
+    padding: 0 12px;
+    min-height: 46px;
+    background: var(--niteops-surface, #FFFFFF);
+    border: 1px solid var(--niteops-border, #C8D8E4);
     border-radius: 8px;
-    color: #94A3B8;
-    transition: border-color .18s;
+    color: var(--niteops-text-secondary, #64748B);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .v2-auth-input:focus-within {
-    border-color: #00D6D0;
-    box-shadow: 0 0 0 3px rgba(0, 214, 208, .09);
+    border-color: var(--niteops-primary, #2B6777);
+    box-shadow: var(--niteops-focus-ring);
 }
 
 .v2-auth-input > svg {
     flex-shrink: 0;
+    color: var(--niteops-text-secondary, #64748B);
 }
 
 .v2-auth-input input {
     width: 100%;
     min-width: 0;
-    min-height: 46px;
+    min-height: 44px;
     border: 0;
     outline: none;
     background: transparent;
-    color: #F1F5F9;
-    color-scheme: dark;
+    color: var(--niteops-text, #1F2937);
+    color-scheme: light;
     font: inherit;
     font-size: 14px;
 }
@@ -123,17 +129,16 @@
 .v2-auth-input input:-webkit-autofill:focus,
 .v2-auth-input input:-webkit-autofill:active,
 .v2-auth-input input:autofill {
-    -webkit-box-shadow: 0 0 0 1000px #0B1423 inset;
-    box-shadow: 0 0 0 1000px #0B1423 inset;
-    -webkit-text-fill-color: #F1F5F9;
-    caret-color: #F1F5F9;
-    color: #F1F5F9;
-    background-color: #0B1423 !important;
-    transition: background-color 9999s ease-in-out 0s;
+    -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+    box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+    -webkit-text-fill-color: #1F2937 !important;
+    caret-color: #1F2937 !important;
+    color: #1F2937 !important;
+    background-color: #FFFFFF !important;
 }
 
 .v2-auth-input input::placeholder {
-    color: #94A3B8;
+    color: var(--niteops-text-secondary, #64748B);
 }
 
 .v2-password-toggle {
@@ -141,9 +146,15 @@
     place-items: center;
     background: transparent;
     border: 0;
-    color: #94A3B8;
+    color: var(--niteops-text-secondary, #64748B);
     padding: 6px;
+    border-radius: 6px;
     cursor: pointer;
+}
+
+.v2-password-toggle:hover:not(:disabled) {
+    color: var(--niteops-primary, #2B6777);
+    background: var(--niteops-primary-soft, #E7F1F4);
 }
 
 .v2-auth-submit {
@@ -153,17 +164,17 @@
     gap: 10px;
     width: 100%;
     min-height: 44px;
-    margin-top: 24px;
-    background: #00D6D0;
-    color: #080F1C;
-    border: 1px solid #00D6D0;
+    margin-top: 22px;
+    background: var(--niteops-primary, #2B6777);
+    color: #FFFFFF;
+    border: 1px solid var(--niteops-primary, #2B6777);
     border-radius: 8px;
     font: inherit;
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     opacity: 1;
-    transition: background .18s, border-color .18s, color .18s;
+    transition: background 0.16s ease, border-color 0.16s ease;
 }
 
 .v2-auth-submit svg {
@@ -172,43 +183,46 @@
 }
 
 .v2-auth-submit:hover:not(:disabled) {
-    background: #00BDB8;
-    border-color: #00BDB8;
-    color: #080F1C;
+    background: var(--niteops-primary-hover, #215360);
+    border-color: var(--niteops-primary-hover, #215360);
+    color: #FFFFFF;
 }
 
 .v2-auth-submit:disabled {
-    background: #29384B;
-    color: #94A3B8;
-    border-color: #475569;
+    background: #E2E8F0;
+    color: #64748B;
+    border-color: #CBD5E1;
     opacity: 1;
     cursor: not-allowed;
 }
 
 .v2-password-toggle:disabled {
-    opacity: .65;
+    opacity: 0.6;
     cursor: not-allowed;
 }
 
-.v2-auth button:focus-visible {
-    outline: 2px solid #F1F5F9;
-    outline-offset: 3px;
+.v2-auth button:focus-visible,
+.v2-auth a:focus-visible {
+    outline: 2px solid var(--niteops-primary, #2B6777);
+    outline-offset: 2px;
 }
 
 .v2-auth-error {
     display: flex;
     align-items: flex-start;
     gap: 8px;
+    margin-top: 14px;
     padding: 12px;
-    background: rgba(239, 68, 68, .08);
-    border: 1px solid rgba(239, 68, 68, .3);
+    background: var(--niteops-error-bg, #FEF2F2);
+    border: 1px solid var(--niteops-error-border, #FECACA);
     border-radius: 8px;
-    color: #FCA5A5;
+    color: #991B1B;
     font-size: 13px;
     line-height: 1.5;
 }
 
 .v2-auth-error svg {
+    color: var(--niteops-error, #DC2626);
     flex-shrink: 0;
     margin-top: 2px;
 }
@@ -218,20 +232,24 @@
     justify-content: center;
     align-items: center;
     gap: 7px;
-    margin-top: 24px;
-    color: #94A3B8;
+    margin-top: 20px;
+    color: var(--niteops-text-secondary, #64748B);
     font-size: 12px;
+}
+
+.v2-auth-security svg {
+    color: var(--niteops-accent, #52AB98);
 }
 
 .v2-auth-footer {
     text-align: center;
-    margin-top: 26px;
-    color: #94A3B8;
+    margin-top: 24px;
+    color: var(--niteops-text-secondary, #64748B);
     font-size: 12px;
 }
 
 .v2-auth-spinner {
-    animation: v2-spin .8s linear infinite;
+    animation: v2-spin 0.8s linear infinite;
 }
 
 @keyframes v2-spin {
@@ -240,11 +258,11 @@
 
 @media (max-width: 480px) {
     .v2-auth {
-        padding: 24px 16px;
+        padding: 20px 16px;
     }
 
     .v2-auth-card {
-        padding: 24px;
+        padding: 24px 20px;
     }
 }
 
@@ -259,38 +277,78 @@
 
 /* Multi-factor login */
 .v2-mfa-block { display: grid; gap: 12px; margin-top: 12px; }
-.v2-mfa-block h3 { margin: 0; font-size: 1rem; }
-.v2-mfa-block label { font-size: .85rem; color: #94A3B8; }
+.v2-mfa-block h3 { margin: 0; font-size: 16px; font-weight: 500; color: var(--niteops-text, #1F2937); }
+.v2-mfa-block label { font-size: 13px; font-weight: 500; color: var(--niteops-text, #1F2937); }
 .v2-mfa-block input[type="text"],
 .v2-mfa-block input[type="password"] {
     padding: 10px 12px;
     border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, .3);
-    background: rgba(15, 23, 42, .6);
-    color: #F1F5F9;
+    border: 1px solid var(--niteops-border, #C8D8E4);
+    background: var(--niteops-surface, #FFFFFF);
+    color: var(--niteops-text, #1F2937);
     font: inherit;
 }
-.v2-mfa-block img { background: #fff; padding: 8px; border-radius: 8px; justify-self: start; }
-.v2-mfa-block code { word-break: break-all; }
-.v2-mfa-codes {
-    list-style: none; padding: 0; margin: 0;
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+.v2-mfa-block input[type="text"]:focus,
+.v2-mfa-block input[type="password"]:focus {
+    outline: none;
+    border-color: var(--niteops-primary, #2B6777);
+    box-shadow: var(--niteops-focus-ring);
 }
-.v2-mfa-codes li { background: rgba(15, 23, 42, .6); border-radius: 8px; padding: 8px 10px; text-align: center; }
+.v2-mfa-block img {
+    background: #FFFFFF;
+    padding: 8px;
+    border: 1px solid var(--niteops-border, #C8D8E4);
+    border-radius: 8px;
+    justify-self: start;
+}
+.v2-mfa-block code {
+    word-break: break-all;
+    background: var(--niteops-surface-muted, #F8FAFC);
+    border: 1px solid var(--niteops-border, #C8D8E4);
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-family: var(--niteops-font-mono);
+}
+.v2-mfa-codes {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+.v2-mfa-codes li {
+    background: var(--niteops-surface-muted, #F8FAFC);
+    border: 1px solid var(--niteops-border, #C8D8E4);
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: center;
+    font-family: var(--niteops-font-mono);
+    font-size: 13px;
+}
 .v2-mfa-actions, .v2-mfa-links { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .v2-mfa-links { justify-content: space-between; margin-top: 16px; }
 .v2-link-button {
-    background: none; border: 0; padding: 0; cursor: pointer;
-    color: #00D6D0; font: inherit; text-decoration: underline;
+    background: none;
+    border: 0;
+    padding: 2px 0;
+    cursor: pointer;
+    color: var(--niteops-primary, #2B6777);
+    font: inherit;
+    font-weight: 500;
+    text-decoration: underline;
 }
-.v2-link-button:disabled { opacity: .65; cursor: not-allowed; }
+.v2-link-button:hover:not(:disabled) {
+    color: var(--niteops-primary-hover, #215360);
+}
+.v2-link-button:disabled { opacity: 0.6; cursor: not-allowed; }
 .v2-auth-submit.v2-danger {
-    background: #B91C1C;
+    background: var(--niteops-error, #DC2626);
     color: #FFFFFF;
-    border-color: #EF4444;
+    border-color: var(--niteops-error, #DC2626);
 }
 .v2-auth-submit.v2-danger:hover:not(:disabled) {
-    background: #DC2626;
-    border-color: #F87171;
+    background: #B91C1C;
+    border-color: #B91C1C;
     color: #FFFFFF;
 }

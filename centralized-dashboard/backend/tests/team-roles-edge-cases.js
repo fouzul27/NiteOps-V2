@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 import pool from '../src/config/database.js';
+import { assertTestCleanupAllowed, assertTestDatabaseEnvironment } from './helpers/test-db.js';
 import {
     createTicket,
     assignTicket,
@@ -45,6 +46,7 @@ async function createOrg(label, roles) {
 
     const db = await pool.connect();
     try {
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
         await db.query(`
             INSERT INTO organizations (id, code, name, email, status)
@@ -102,6 +104,7 @@ async function createOrg(label, roles) {
 async function cleanup(org) {
     const db = await pool.connect();
     try {
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
         for (const table of [
             'notifications', 'audit_logs', 'attachments', 'sla_events',
@@ -162,16 +165,7 @@ const assignedNotifications = async (userId, ticketId) => (await pool.query(`
 
 try {
 
-    const isolatedTestDbPattern = /^niteops_(?:[a-z0-9_]+_)?test_[0-9a-f]{32}$/;
-    if (
-        !['localhost', '127.0.0.1', '::1'].includes(process.env.DB_HOST || '') ||
-        (
-            !(process.env.NODE_ENV === 'development' && process.env.DB_NAME === 'niteops_v2') &&
-            !(process.env.NODE_ENV === 'test' && isolatedTestDbPattern.test(process.env.DB_NAME || ''))
-        )
-    ) {
-        throw new Error('Tests restricted to local isolated test or development database');
-    }
+    assertTestDatabaseEnvironment();
 
     const a = await createOrg('A', {
         lead: ['administrator', 'active'],

@@ -20,7 +20,6 @@ function formatActivity(value) {
 
 // Team-scoped workload returned by GET /api/dashboard/team.
 export default function TeamWorkloadTable({ report }) {
-
     if (!report) return null;
 
     const members = Array.isArray(report.members)
@@ -31,7 +30,7 @@ export default function TeamWorkloadTable({ report }) {
         return (
             <div className="v2-empty-state">
                 <Users size={30} />
-                <p>No team accounts were returned.</p>
+                <p>No support team members found.</p>
             </div>
         );
     }
@@ -41,11 +40,10 @@ export default function TeamWorkloadTable({ report }) {
             <table className="live-table">
                 <thead>
                     <tr>
-                        <th>Account</th>
+                        <th>Member</th>
                         <th>Open</th>
                         <th>Assigned</th>
                         <th>In progress</th>
-                        <th>Resolving</th>
                         <th>Waiting</th>
                         <th>Reopened</th>
                         <th>Completed</th>
@@ -66,8 +64,7 @@ export default function TeamWorkloadTable({ report }) {
                             </td>
                             <td>{member.open}</td>
                             <td>{member.assigned}</td>
-                            <td>{member.inProgress}</td>
-                            <td>{member.resolving}</td>
+                            <td>{Number(member.inProgress || 0) + Number(member.resolving || 0)}</td>
                             <td>{member.waiting}</td>
                             <td>{member.reopened}</td>
                             <td>{member.completed}</td>

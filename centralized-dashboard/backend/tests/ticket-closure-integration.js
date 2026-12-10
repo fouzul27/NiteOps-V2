@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 import pool from '../src/config/database.js';
+import { assertTestCleanupAllowed, assertTestDatabaseEnvironment } from './helpers/test-db.js';
 
 import {
     createTicket,
@@ -58,6 +59,17 @@ async function createFixture(label) {
             `${fixture.id}@example.invalid`
         ]);
 
+        await db.query(`
+            INSERT INTO support_teams (
+                id, organization_id, name, status
+            )
+            VALUES ($1, $2, $3, 'active')
+        `, [
+            fixture.id,
+            fixture.id,
+            `Ticket Closure Team ${label}`
+        ]);
+
         for (const user of [
             {
                 id: fixture.adminId,
@@ -71,18 +83,19 @@ async function createFixture(label) {
 
             await db.query(`
                 INSERT INTO users (
-                    id, organization_id,
+                    id, organization_id, team_id,
                     name, username, email,
                     password_hash, role,
                     status, must_change_password
                 )
                 VALUES (
-                    $1, $2, $3, $4, $5,
+                    $1, $2, $3, $4, $5, $6,
                     'TEST_ONLY_INVALID_HASH',
-                    $6, 'active', FALSE
+                    $7, 'active', FALSE
                 )
             `, [
                 user.id,
+                fixture.id,
                 fixture.id,
                 `Assignment Test ${user.role}`,
                 `update-${user.id}`,
@@ -177,6 +190,7 @@ async function cleanup(fixture) {
 
     try {
 
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
 
         const identity = await db.query(`
@@ -225,6 +239,11 @@ async function cleanup(fixture) {
 
         await db.query(`
             DELETE FROM users
+            WHERE organization_id = $1
+        `, [fixture.id]);
+
+        await db.query(`
+            DELETE FROM support_teams
             WHERE organization_id = $1
         `, [fixture.id]);
 
@@ -634,16 +653,7 @@ async function getSlaEvents(ticketId) {
 
 try {
 
-    if (
-        process.env.NODE_ENV !== 'development' ||
-        process.env.DB_NAME !== 'niteops_v2' ||
-        !['localhost', '127.0.0.1', '::1']
-            .includes(process.env.DB_HOST)
-    ) {
-        throw new Error(
-            'Tests restricted to local development'
-        );
-    }
+    assertTestDatabaseEnvironment();
 
     const admin = await pool.query(`
         SELECT id
@@ -670,7 +680,7 @@ try {
     pass('SLA policy configured');
 
 
-    console.log('\n===== CLIENT CLOSURE =====');
+    console.log('\n===== CLOSURE AUTHORIZATION =====');
 
     const resolved = await prepareResolved(
         a,
@@ -681,8 +691,18 @@ try {
         resolved.id
     );
 
+    await reject(
+        'Client cannot close a resolved ticket',
+        () => close(
+            a.clientId,
+            resolved,
+            'Resolution accepted'
+        ),
+        'ACCESS_DENIED'
+    );
+
     const closed = await close(
-        a.clientId,
+        a.adminId,
         resolved,
         'Resolution accepted'
     );
@@ -692,7 +712,7 @@ try {
         'closed'
     );
 
-    pass('Client can close own resolved ticket');
+    pass('Administrator can close resolved ticket');
 
     assert.equal(
         closed.previousStatus,
@@ -845,13 +865,13 @@ try {
 
     await reject(
         'Closed ticket cannot be closed again',
-        () => close(a.clientId, closed.ticket),
+        () => close(a.adminId, closed.ticket),
         'INVALID_TICKET_TRANSITION'
     );
 
     await reject(
         'Closed ticket cannot be reopened',
-        () => reopen(a.clientId, closed.ticket),
+        () => reopen(a.adminId, closed.ticket),
         'INVALID_TICKET_TRANSITION'
     );
 
@@ -889,7 +909,7 @@ try {
 
     await reject(
         'Stale closure version rejected',
-        () => close(a.clientId, resolved),
+        () => close(a.adminId, resolved),
         'VERSION_CONFLICT'
     );
 
@@ -904,7 +924,7 @@ try {
     await reject(
         'New ticket cannot be closed',
         () => close(a.adminId, fresh),
-        'INVALID_TICKET_TRANSITION'
+        'ACCESS_DENIED'
     );
 
     const assigned = await prepareAssigned(
@@ -941,7 +961,7 @@ try {
 
     await reject(
         'Reopened ticket must be resolved before closure',
-        () => close(a.clientId, reopened.ticket),
+        () => close(a.adminId, reopened.ticket),
         'INVALID_TICKET_TRANSITION'
     );
 
@@ -979,7 +999,7 @@ try {
     await reject(
         'Foreign client cannot close ticket',
         () => close(b.clientId, secured),
-        'TICKET_NOT_FOUND'
+        'ACCESS_DENIED'
     );
 
     const adminOwned = await createTicket(
@@ -1017,7 +1037,7 @@ try {
     await reject(
         'Client cannot close another user ticket',
         () => close(a.clientId, adminResolved.ticket),
-        'TICKET_NOT_FOUND'
+        'ACCESS_DENIED'
     );
 
     const adminClosed = await close(
@@ -1074,7 +1094,7 @@ try {
     );
 
     const noSlaClosed = await close(
-        b.clientId,
+        b.adminId,
         noSla
     );
 
@@ -1110,7 +1130,7 @@ try {
     await reject(
         'Expired license blocks client closure',
         () => close(a.clientId, licensed),
-        'LICENSE_EXPIRED'
+        'ACCESS_DENIED'
     );
 
     await reject(
@@ -1142,7 +1162,7 @@ try {
     const results = await Promise.allSettled(
         Array.from(
             { length: 20 },
-            () => close(a.clientId, concurrent)
+            () => close(a.adminId, concurrent)
         )
     );
 
@@ -1205,7 +1225,7 @@ try {
     );
 
     const race = await Promise.allSettled([
-        close(a.clientId, competing),
+        close(a.adminId, competing),
         reopen(a.clientId, competing)
     ]);
 

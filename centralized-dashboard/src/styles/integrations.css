@@ -1,37 +1,38 @@
 .integration-page {
-    --integration-border: #263a53;
+    --integration-border: var(--niteops-border, #C8D8E4);
 }
 
 .integration-eyebrow {
     display: inline-block;
     margin-bottom: 6px;
-    color: #00d6d0;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.4px;
+    color: var(--niteops-primary, #2B6777);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
 .integration-notice {
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    padding: 15px 17px;
-    border: 1px solid rgb(245 158 11 / 35%);
-    border-left: 3px solid #f59e0b;
+    padding: 14px 16px;
+    border: 1px solid var(--niteops-warning-border, #FDE68A);
+    border-left: 4px solid var(--niteops-warning, #D97706);
     border-radius: 9px;
-    color: #fde68a;
-    background: rgb(120 77 9 / 13%);
+    color: #92400E;
+    background: var(--niteops-warning-bg, #FFFBEB);
 }
 
 .integration-notice svg {
     flex: 0 0 auto;
-    margin-top: 1px;
-    color: #fbbf24;
+    margin-top: 2px;
+    color: var(--niteops-warning, #D97706);
 }
 
 .integration-notice p {
     margin: 4px 0 0;
-    color: #cbd5e1;
+    color: var(--niteops-text, #1F2937);
     line-height: 1.5;
 }
 
@@ -48,14 +49,14 @@
     min-width: 0;
     padding: 14px;
     border: 1px solid var(--integration-border);
-    border-radius: 9px;
-    background: #0d1a2c;
+    border-radius: 10px;
+    background: var(--niteops-surface-muted, #F8FAFC);
 }
 
 .integration-capability svg,
 .integration-empty svg {
     flex: 0 0 auto;
-    color: #00d6d0;
+    color: var(--niteops-primary, #2B6777);
 }
 
 .integration-capability strong,
@@ -66,7 +67,7 @@
 .integration-capability span,
 .integration-actions span {
     margin-top: 4px;
-    color: #94a3b8;
+    color: var(--niteops-text-secondary, #64748B);
     font-size: 12px;
 }
 
@@ -86,7 +87,7 @@
 }
 
 .integration-empty p {
-    color: #94a3b8;
+    color: var(--niteops-text-secondary, #64748B);
     line-height: 1.5;
 }
 
@@ -102,9 +103,9 @@
 
 .integration-actions .v2-primary-button:disabled {
     opacity: 1;
-    color: #94a3b8;
-    background: #29384b;
-    border-color: #475569;
+    color: #94A3B8;
+    background: #F1F5F9;
+    border-color: #CBD5E1;
 }
 
 .integration-notice + .v2-panel {
@@ -145,7 +146,7 @@
 
 .notification-filters {
     padding-bottom: 14px;
-    border-bottom: 1px solid #263a53;
+    border-bottom: 1px solid var(--integration-border);
 }
 
 .notification-filters .management-filter {
@@ -166,14 +167,14 @@
     align-items: start;
     gap: 14px;
     padding: 16px;
-    border: 1px solid #263a53;
-    border-radius: 9px;
-    background: #0d1a2c;
+    border: 1px solid var(--integration-border);
+    border-radius: 10px;
+    background: var(--niteops-surface, #FFFFFF);
 }
 
 .notification-card.is-unread {
-    border-left: 3px solid #00d6d0;
-    background: #102335;
+    border-left: 4px solid var(--niteops-primary, #2B6777);
+    background: var(--niteops-accent-soft, #E9F6F3);
 }
 
 .notification-icon {
@@ -182,8 +183,8 @@
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    color: #00d6d0;
-    background: rgb(0 214 208 / 10%);
+    color: var(--niteops-primary, #2B6777);
+    background: var(--niteops-primary-soft, #E7F1F4);
 }
 
 .notification-content {
@@ -196,23 +197,25 @@
 
 .notification-title-row strong {
     overflow-wrap: anywhere;
+    color: var(--niteops-text, #1F2937);
 }
 
 .notification-type {
-    color: #94a3b8;
-    font-size: 11px;
+    color: var(--niteops-text-secondary, #64748B);
+    font-size: 12px;
 }
 
 .notification-content p {
-    margin: 7px 0;
-    color: #cbd5e1;
+    margin: 6px 0;
+    color: var(--niteops-text, #1F2937);
+    font-size: 14px;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
 
 .notification-meta {
-    color: #94a3b8;
-    font-size: 11px;
+    color: var(--niteops-text-secondary, #64748B);
+    font-size: 12px;
 }
 
 .notification-actions {
@@ -223,33 +226,35 @@
 .notification-success {
     margin: 0;
     padding: 11px 13px;
-    border-radius: 7px;
+    border-radius: 8px;
+    font-size: 13px;
 }
 
 .notification-error {
-    color: #fecaca;
-    border: 1px solid rgb(239 68 68 / 45%);
-    background: rgb(127 29 29 / 18%);
+    color: #991B1B;
+    border: 1px solid var(--niteops-error-border, #FECACA);
+    background: var(--niteops-error-bg, #FEF2F2);
 }
 
 .notification-success {
-    color: #a7f3d0;
-    border: 1px solid rgb(16 185 129 / 45%);
-    background: rgb(6 78 59 / 20%);
+    color: #166534;
+    border: 1px solid var(--niteops-success-border, #BBF7D0);
+    background: var(--niteops-success-bg, #F0FDF4);
 }
 
 .live-report-period {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: #94a3b8;
+    color: var(--niteops-text-secondary, #64748B);
+    font-size: 13px;
 }
 
 .live-report-period select {
-    padding: 9px;
-    color: #f1f5f9;
-    background: #0b1423;
-    border: 1px solid #263a53;
+    padding: 9px 11px;
+    color: var(--niteops-text, #1F2937);
+    background: var(--niteops-surface, #FFFFFF);
+    border: 1px solid var(--integration-border);
     border-radius: 8px;
     font: inherit;
 }
@@ -267,34 +272,35 @@
     gap: 6px;
     padding-bottom: 4px;
     overflow-x: auto;
-    border-bottom: 1px solid #263a53;
+    border-bottom: 1px solid var(--integration-border);
 }
 
 .integration-tabs button {
     flex: 0 0 auto;
-    padding: 10px 13px;
-    color: #94a3b8;
+    padding: 10px 14px;
+    color: var(--niteops-text-secondary, #64748B);
     background: transparent;
     border: 0;
     border-bottom: 2px solid transparent;
     font: inherit;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
 }
 
 .integration-tabs button:hover,
 .integration-tabs button:focus-visible {
-    color: #f1f5f9;
+    color: var(--niteops-primary, #2B6777);
 }
 
 .integration-tabs button:focus-visible {
-    outline: 2px solid #00d6d0;
+    outline: 2px solid var(--niteops-primary, #2B6777);
     outline-offset: -2px;
 }
 
 .integration-tabs button.active {
-    color: #00d6d0;
-    border-bottom-color: #00d6d0;
+    color: var(--niteops-primary, #2B6777);
+    border-bottom-color: var(--niteops-primary, #2B6777);
 }
 
 .integration-pagination {
@@ -303,139 +309,72 @@
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    color: #94a3b8;
+    color: var(--niteops-text-secondary, #64748B);
     font-size: 12px;
 }
 
 .integration-pagination > div,
-.integration-actions {
+.integration-report-filters {
     display: flex;
-    align-items: center;
+    align-items: end;
     gap: 8px;
     flex-wrap: wrap;
 }
 
-.integration-summary-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 12px;
-    margin-bottom: 12px;
+.integration-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--niteops-text, #1F2937);
+    font-size: 13px;
 }
 
-.integration-summary-grid > div {
-    display: grid;
-    gap: 7px;
-    min-width: 0;
-    padding: 15px;
-    border: 1px solid #263a53;
-    border-radius: 9px;
-    background: #0d1a2c;
+.integration-checkbox input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--niteops-primary, #2B6777);
 }
 
-.integration-summary-grid span {
-    color: #94a3b8;
+.integration-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--integration-border);
+    border-radius: 10px;
+}
+
+.integration-table {
+    width: 100%;
+    min-width: 680px;
+    border-collapse: collapse;
+    text-align: left;
+    background: var(--niteops-surface, #FFFFFF);
+}
+
+.integration-table th,
+.integration-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--integration-border);
+    font-size: 14px;
+}
+
+.integration-table th {
+    color: var(--niteops-text-secondary, #64748B);
+    background: var(--niteops-surface-muted, #F8FAFC);
     font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
 }
 
-.integration-summary-grid strong {
-    font-size: 17px;
-    overflow-wrap: anywhere;
-}
-
-.integration-workflow-grid,
-.integration-review-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
-    gap: 14px;
-}
-
-.integration-workflow-grid .integration-actions,
-.integration-review-grid .integration-field-wide {
-    grid-column: 1 / -1;
-}
-
-.integration-field-wide {
-    grid-column: 1 / -1;
-}
-
-.integration-dialog-description {
-    margin: 0 0 14px;
-    color: #cbd5e1;
-    line-height: 1.5;
-}
-
-.integration-form-status {
-    margin: 14px 0 0;
-    color: #fde68a;
-    font-size: 12px;
-}
-
-.integration-form-dialog {
-    max-height: min(90dvh, 900px);
-    overflow-y: auto;
-}
-
-.integration-directory .management-panel-heading {
-    align-items: flex-start;
-}
-
-.integration-directory .management-filters {
-    align-items: end;
-}
-
-.sla-organization-picker {
-    display: grid;
-    grid-template-columns: minmax(230px, 1fr) minmax(250px, 1fr);
-    align-items: end;
-    gap: 14px;
-}
-
-.sla-organization-picker .management-error {
-    grid-column: 1 / -1;
-}
-
-.management-field:has(input[type="checkbox"]) {
-    align-content: center;
+.integration-table td {
+    color: var(--niteops-text, #1F2937);
 }
 
 @media (max-width: 680px) {
     .notification-card {
-        grid-template-columns: auto minmax(0, 1fr);
-    }
-
-    .notification-actions {
-        grid-column: 2;
-        justify-content: flex-start;
-    }
-
-    .notification-heading-actions {
-        justify-content: flex-start;
-        width: 100%;
-    }
-
-    .notification-filters {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .integration-heading-actions {
-        justify-content: flex-start;
-        width: 100%;
-    }
-
-    .integration-pagination {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .integration-workflow-grid,
-    .integration-review-grid,
-    .sla-organization-picker {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .sla-organization-picker .management-error {
-        grid-column: auto;
+    .notification-actions {
+        justify-content: flex-start;
     }
 }

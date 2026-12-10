@@ -21,18 +21,18 @@ function SessionLoading() {
     return (
         <main className="v2-auth">
 
-            <div
-                role="status"
-                style={{ textAlign: 'center' }}
-            >
-                <LoaderCircle
-                    size={32}
-                    color="#00D6D0"
-                    className="v2-auth-spinner"
-                />
-
-                <p>Verifying your session...</p>
-            </div>
+            <section className="v2-auth-container" aria-label="Session verification">
+                <div className="v2-auth-card" role="status" style={{ display: 'grid', gap: '14px', justifyItems: 'center', textAlign: 'center' }}>
+                    <LoaderCircle
+                        size={30}
+                        color="#2B6777"
+                        className="v2-auth-spinner"
+                    />
+                    <span className="niteops-skeleton h-md w-70" />
+                    <span className="niteops-skeleton h-sm w-50" />
+                    <p style={{ margin: 0, color: '#64748B', fontSize: '13px' }}>Verifying your session…</p>
+                </div>
+            </section>
 
         </main>
     );
@@ -64,7 +64,7 @@ function SessionUnavailable() {
 
                     <AlertCircle
                         size={28}
-                        color="#F59E0B"
+                        color="#D97706"
                     />
 
                     <h2>Connection unavailable</h2>
@@ -95,6 +95,7 @@ function Application() {
         user,
         initializing,
         sessionError,
+        sessionExpired,
         mustChangePassword,
         signIn,
         completeMfa
@@ -109,7 +110,7 @@ function Application() {
     }
 
     if (!user) {
-        return <LoginPage onLogin={signIn} onVerifyMfa={completeMfa} />;
+        return <LoginPage onLogin={signIn} onVerifyMfa={completeMfa} sessionExpired={sessionExpired} />;
     }
 
     if (mustChangePassword) {

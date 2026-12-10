@@ -10,7 +10,6 @@ import DashboardPage from './DashboardPage.jsx';
 import LicensesPage from './LicensesPage.jsx';
 import NotificationsPage from './NotificationsPage.jsx';
 import OrganizationsPage from './OrganizationsPage.jsx';
-import ReportsPage from './ReportsPage.jsx';
 import ResolutionReviewPage from './ResolutionReviewPage.jsx';
 import SlaPoliciesPage from './SlaPoliciesPage.jsx';
 import SupportTeamsPage from './SupportTeamsPage.jsx';
@@ -92,11 +91,11 @@ export default function WorkspacePage() {
                 onCreateTicket={() => navigate('tickets', '', { openCreate: true })}
             />
         );
-    } else if (activeRoute === 'organizations' && user.role === 'super_admin') {
+    } else if (activeRoute === 'organizations' && ['super_admin', 'administrator'].includes(user.role)) {
         content = <OrganizationsPage />;
-    } else if (activeRoute === 'teams' && user.role === 'super_admin') {
+    } else if (activeRoute === 'teams' && ['super_admin', 'administrator'].includes(user.role)) {
         content = <SupportTeamsPage />;
-    } else if (activeRoute === 'users' && user.role === 'super_admin') {
+    } else if (activeRoute === 'users' && ['super_admin', 'administrator'].includes(user.role)) {
         content = <UsersPage />;
     } else if (activeRoute === 'licenses') {
         content = <LicensesPage />;
@@ -139,8 +138,6 @@ export default function WorkspacePage() {
                 onOpenTicket={ticketId => navigate('tickets', ticketId)}
             />
         );
-    } else if (activeRoute === 'reports') {
-        content = <ReportsPage user={user} />;
     } else if (activeRoute === 'sla') {
         content = <SlaPoliciesPage />;
     } else if (activeRoute === 'notifications') {

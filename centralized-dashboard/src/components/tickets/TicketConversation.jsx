@@ -141,7 +141,10 @@ export default function TicketConversation({
             </div>
             {loadError && <p className="ticket-error" role="alert">{loadError}</p>}
             {loading ? (
-                <p className="ticket-inline-status" role="status">Loading conversation…</p>
+                <div className="niteops-skeleton-group" role="status" aria-label="Loading conversation" style={{ marginTop: '14px' }}>
+                    <span className="niteops-skeleton h-md w-70" />
+                    <span className="niteops-skeleton h-md w-90" />
+                </div>
             ) : messages.length === 0 ? (
                 <p className="ticket-empty">No conversation messages yet.</p>
             ) : (

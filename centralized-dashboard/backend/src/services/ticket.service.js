@@ -683,7 +683,7 @@ export async function listTickets(
         // Row-level access by role (default deny):
         //   client       only tickets they created
         //   team member  only tickets assigned to them
-        //   team lead    the whole organization
+        //   team lead    the shared queue plus their own team
 
         const accessCondition = ticketAccessCondition(
             actor,
@@ -5832,40 +5832,24 @@ export async function listTicketMessages(
             't.id = $1'
         ];
 
+        function parameter(value) {
+            ticketValues.push(value);
+            return `$${ticketValues.length}`;
+        }
+
         if (scope.organizationId) {
-
-            ticketValues.push(scope.organizationId);
-
             ticketConditions.push(
-                `t.organization_id = $${ticketValues.length}`
+                `t.organization_id = ${parameter(scope.organizationId)}`
             );
         }
 
-        if (scope.teamId) {
+        const accessCondition = ticketAccessCondition(
+            actor,
+            parameter
+        );
 
-            ticketValues.push(scope.teamId);
-
-            ticketConditions.push(
-                `t.team_id = $${ticketValues.length}`
-            );
-        }
-
-        if (actor.role === 'client') {
-
-            ticketValues.push(actor.id);
-
-            ticketConditions.push(
-                `t.created_by = $${ticketValues.length}`
-            );
-        }
-
-        if (actor.role === 'team_member') {
-
-            ticketValues.push(actor.id);
-
-            ticketConditions.push(
-                `t.assigned_to = $${ticketValues.length}`
-            );
+        if (accessCondition) {
+            ticketConditions.push(accessCondition);
         }
 
         const ticketResult = await db.query(`
@@ -6830,21 +6814,7 @@ export async function listTicketAttachments(
             actorId
         );
 
-        const actorResult = await db.query(`
-            SELECT id, role, organization_id, team_id
-            FROM users
-            WHERE id = $1
-        `, [actorId]);
-
-        const actor = actorResult.rows[0];
-
-        if (!actor) {
-
-            throw serviceError(
-                'ACCESS_DENIED',
-                'Access denied'
-            );
-        }
+        const { actor } = scope;
 
         const parameters = [ticketId];
 
@@ -6852,43 +6822,24 @@ export async function listTicketAttachments(
             't.id = $1'
         ];
 
-        if (actor.role !== 'super_admin') {
-
-            parameters.push(
-                actor.organization_id
-            );
-
-            conditions.push(
-                `t.organization_id = $${parameters.length}`
-            );
-
-            if (actor.role === 'team_member') {
-                parameters.push(
-                    actor.team_id
-                );
-
-                conditions.push(
-                    `t.team_id = $${parameters.length}`
-                );
-            }
+        function parameter(value) {
+            parameters.push(value);
+            return `$${parameters.length}`;
         }
 
-        if (actor.role === 'client') {
-
-            parameters.push(actor.id);
-
+        if (scope.organizationId) {
             conditions.push(
-                `t.created_by = $${parameters.length}`
+                `t.organization_id = ${parameter(scope.organizationId)}`
             );
         }
 
-        if (actor.role === 'team_member') {
+        const accessCondition = ticketAccessCondition(
+            actor,
+            parameter
+        );
 
-            parameters.push(actor.id);
-
-            conditions.push(
-                `t.assigned_to = $${parameters.length}`
-            );
+        if (accessCondition) {
+            conditions.push(accessCondition);
         }
 
         const ticketResult = await db.query(`
@@ -7080,44 +7031,33 @@ export async function downloadTicketAttachment(
             'a.ticket_id = $2'
         ];
 
-        if (actor.role !== 'super_admin') {
-
-            parameters.push(
-                actor.organization_id
-            );
-
-            conditions.push(
-                `t.organization_id = $${parameters.length}`
-            );
-
-            if (actor.role === 'team_member') {
-                parameters.push(
-                    actor.team_id
-                );
-
-                conditions.push(
-                    `t.team_id = $${parameters.length}`
-                );
-            }
+        function parameter(value) {
+            parameters.push(value);
+            return `$${parameters.length}`;
         }
 
-        if (actor.role === 'team_member') {
-
-            parameters.push(actor.id);
-
+        if (scope.organizationId) {
             conditions.push(
-                `t.assigned_to = $${parameters.length}`
+                `t.organization_id = ${parameter(scope.organizationId)}`
             );
+        }
+
+        const accessCondition = ticketAccessCondition(
+            actor,
+            parameter
+        );
+
+        if (accessCondition) {
+            conditions.push(accessCondition);
         }
 
         if (actor.role === 'administrator') {
-            parameters.push(actor.team_id);
-
             conditions.push(`
                 (
-                    t.team_id = $${parameters.length}
+                    t.team_id = ${parameter(actor.team_id)}
                     OR (
-                        a.visibility = 'public'
+                        t.team_id IS NULL
+                        AND a.visibility = 'public'
                         AND (
                             a.message_id IS NULL
                             OR EXISTS (
@@ -7331,21 +7271,18 @@ async function resolveTicketHistoryAccess(db, actorId, ticketId) {
     const values = [ticketId];
     const conditions = ['t.id = $1'];
 
+    function parameter(value) {
+        values.push(value);
+        return `$${values.length}`;
+    }
+
     if (scope.organizationId) {
-        values.push(scope.organizationId);
-        conditions.push(`t.organization_id = $${values.length}`);
+        conditions.push(`t.organization_id = ${parameter(scope.organizationId)}`);
     }
-    if (scope.teamId) {
-        values.push(scope.teamId);
-        conditions.push(`t.team_id = $${values.length}`);
-    }
-    if (actor.role === 'client') {
-        values.push(actor.id);
-        conditions.push(`t.created_by = $${values.length}`);
-    }
-    if (actor.role === 'team_member') {
-        values.push(actor.id);
-        conditions.push(`t.assigned_to = $${values.length}`);
+
+    const accessCondition = ticketAccessCondition(actor, parameter);
+    if (accessCondition) {
+        conditions.push(accessCondition);
     }
 
     const ticketResult = await db.query(`

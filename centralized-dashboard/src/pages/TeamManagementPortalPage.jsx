@@ -30,7 +30,7 @@ function getErrorMessage(error) {
 }
 
 function AccountFormModal({ action, mode, record, team, organizationId, busy, onClose, onSubmit }) {
-    const noun = mode === 'clients' ? 'Client' : 'Team Member';
+    const noun = mode === 'clients' ? 'Client' : 'Technician';
     const [form, setForm] = useState({
         name: record?.name || '',
         username: record?.username || '',
@@ -141,7 +141,7 @@ function AccountFormModal({ action, mode, record, team, organizationId, busy, on
             )}
             {action === 'status' && record?.role === 'team_member' && form.status !== 'active' && (
                 <p className="management-inline-status">
-                    Suspending or deactivating an active Team Member revokes their sessions and automatically reassigns their open tickets back to you.
+                    Suspending or deactivating an active Technician revokes their sessions and automatically reassigns their open tickets back to you.
                 </p>
             )}
             {['create', 'edit'].includes(action) && (
@@ -331,7 +331,7 @@ export default function TeamManagementPortalPage({ mode = 'team', onOpenTicket }
                     setSuccess(`Client "${payload.name}" registered in ${team?.name || 'your team'}.`);
                 } else {
                     await teamsApi.createTeamMember(teamId, payload);
-                    setSuccess(`Team Member "${payload.name}" added to ${team?.name || 'your team'}.`);
+                    setSuccess(`Technician "${payload.name}" added to ${team?.name || 'your team'}.`);
                 }
             } else if (action === 'edit') {
                 await usersApi.updateUser(targetUser.id, payload);
@@ -341,7 +341,7 @@ export default function TeamManagementPortalPage({ mode = 'team', onOpenTicket }
                 const reassigned = Number(response?.data?.reassignedTicketsCount || 0);
                 setSuccess(
                     reassigned > 0
-                        ? `Account status updated. ${reassigned} active ticket${reassigned === 1 ? ' was' : 's were'} automatically reassigned to you as Team Lead.`
+                        ? `Account status updated. ${reassigned} active ticket${reassigned === 1 ? ' was' : 's were'} automatically reassigned to you as Service Desk Admin.`
                         : 'Account status updated successfully.'
                 );
             } else if (action === 'reset') {
@@ -441,7 +441,7 @@ export default function TeamManagementPortalPage({ mode = 'team', onOpenTicket }
                     <p>
                         {isClientsMode
                             ? 'Register and manage Client accounts routed to your support team.'
-                            : 'Manage Team Members, review active workload, and suspend accounts with automatic ticket handover.'}
+                            : 'Manage Technicians, review active workload, and suspend accounts with automatic ticket handover.'}
                     </p>
                 </div>
                 <div className="management-heading-actions">
@@ -457,13 +457,20 @@ export default function TeamManagementPortalPage({ mode = 'team', onOpenTicket }
                             setDialogAction('create');
                         }}
                     >
-                        <UserPlus size={17} /> {isClientsMode ? 'Register Client' : 'Add Team Member'}
+                        <UserPlus size={17} /> {isClientsMode ? 'Register Client' : 'Add Technician'}
                     </button>
                 </div>
             </div>
 
             {success && <p className="management-success" role="status">{success}</p>}
-            {loadError && <p className="management-error" role="alert">{loadError}</p>}
+            {loadError && (
+                <div className="management-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <span>{loadError}</span>
+                    <button type="button" className="management-button secondary" onClick={() => setRefresh(v => v + 1)}>
+                        Retry
+                    </button>
+                </div>
+            )}
 
             {!isClientsMode && workload && (
                 <div className="live-performance" style={{ marginBottom: '16px' }}>
@@ -501,8 +508,8 @@ export default function TeamManagementPortalPage({ mode = 'team', onOpenTicket }
                             <span>Role</span>
                             <select value={filters.role} onChange={event => setFilters(current => ({ ...current, role: event.target.value, page: 1 }))}>
                                 <option value="all">All team roles</option>
-                                <option value="administrator">Team Lead</option>
-                                <option value="team_member">Team Member</option>
+                                <option value="administrator">Service Desk Admin</option>
+                                <option value="team_member">Technician</option>
                                 <option value="client">Client</option>
                             </select>
                         </label>
@@ -531,7 +538,7 @@ export default function TeamManagementPortalPage({ mode = 'team', onOpenTicket }
                 open={Boolean(dialogAction)}
                 title={
                     dialogAction === 'create'
-                        ? (isClientsMode ? 'Register Client' : 'Add Team Member')
+                        ? (isClientsMode ? 'Register Client' : 'Add Technician')
                         : dialogAction === 'edit'
                             ? 'Edit profile'
                             : dialogAction === 'status'
@@ -545,7 +552,7 @@ export default function TeamManagementPortalPage({ mode = 'team', onOpenTicket }
             >
                 {dialogAction === 'details' ? (
                     detailsLoading ? (
-                        <p className="management-inline-status" role="status">Loading details...</p>
+                        <div className="niteops-skeleton niteops-skeleton-block" role="status" aria-label="Loading account details" />
                     ) : detailData?.error ? (
                         <p className="management-error" role="alert">{detailData.error}</p>
                     ) : detailData?.user ? (
@@ -561,7 +568,7 @@ export default function TeamManagementPortalPage({ mode = 'team', onOpenTicket }
                             </dl>
                             {(isClientsMode || detailData.user.role === 'client') && (
                                 <div style={{ marginTop: '14px' }}>
-                                    <h3 style={{ margin: '0 0 8px', fontSize: '0.92rem', color: '#e2e8f0' }}>
+                                    <h3 style={{ margin: '0 0 8px', fontSize: '0.92rem', color: 'var(--niteops-text)' }}>
                                         Recent Client Tickets
                                     </h3>
                                     {detailData.tickets.length === 0 ? (

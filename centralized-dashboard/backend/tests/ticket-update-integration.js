@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 import pool from '../src/config/database.js';
+import { assertTestCleanupAllowed, assertTestDatabaseEnvironment } from './helpers/test-db.js';
 
 import {
     createTicket,
@@ -58,6 +59,17 @@ async function createFixture(label) {
             `${fixture.id}@example.invalid`
         ]);
 
+        await db.query(`
+            INSERT INTO support_teams (
+                id, organization_id, name, status
+            )
+            VALUES ($1, $2, $3, 'active')
+        `, [
+            fixture.id,
+            fixture.id,
+            `Ticket Update Team ${label}`
+        ]);
+
         for (const user of [
             {
                 id: fixture.adminId,
@@ -71,18 +83,19 @@ async function createFixture(label) {
 
             await db.query(`
                 INSERT INTO users (
-                    id, organization_id,
+                    id, organization_id, team_id,
                     name, username, email,
                     password_hash, role,
                     status, must_change_password
                 )
                 VALUES (
-                    $1, $2, $3, $4, $5,
+                    $1, $2, $3, $4, $5, $6,
                     'TEST_ONLY_INVALID_HASH',
-                    $6, 'active', FALSE
+                    $7, 'active', FALSE
                 )
             `, [
                 user.id,
+                fixture.id,
                 fixture.id,
                 `Assignment Test ${user.role}`,
                 `update-${user.id}`,
@@ -177,6 +190,7 @@ async function cleanup(fixture) {
 
     try {
 
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
 
         const identity = await db.query(`
@@ -225,6 +239,11 @@ async function cleanup(fixture) {
 
         await db.query(`
             DELETE FROM users
+            WHERE organization_id = $1
+        `, [fixture.id]);
+
+        await db.query(`
+            DELETE FROM support_teams
             WHERE organization_id = $1
         `, [fixture.id]);
 
@@ -323,16 +342,7 @@ function milliseconds(value) {
 
 try {
 
-    if (
-        process.env.NODE_ENV !== 'development' ||
-        process.env.DB_NAME !== 'niteops_v2' ||
-        !['localhost', '127.0.0.1', '::1']
-            .includes(process.env.DB_HOST)
-    ) {
-        throw new Error(
-            'Tests restricted to local development'
-        );
-    }
+    assertTestDatabaseEnvironment();
 
     const admin = await pool.query(`
         SELECT id
@@ -369,6 +379,16 @@ try {
     const t1 = await makeTicket(
         a, 'Original ticket subject'
     );
+
+    await pool.query(`
+        UPDATE tickets
+        SET team_id = $2,
+            assigned_to = $3,
+            assigned_by = $3,
+            assigned_at = NOW(),
+            status = 'assigned'
+        WHERE id = $1
+    `, [t1.id, a.id, a.adminId]);
 
     const t2 = await makeTicket(
         b, 'Foreign organization ticket'
@@ -648,6 +668,16 @@ try {
 
     await pool.query(`
         UPDATE tickets
+        SET team_id = $2,
+            assigned_to = $3,
+            assigned_by = $3,
+            assigned_at = NOW(),
+            status = 'assigned'
+        WHERE id = $1
+    `, [pausedTicket.id, a.id, a.adminId]);
+
+    await pool.query(`
+        UPDATE tickets
         SET sla_paused_seconds = 600,
             first_response_due_at =
                 first_response_due_at + INTERVAL '10 minutes',
@@ -746,6 +776,16 @@ try {
 
     pass('Optional category can be cleared');
 
+    await pool.query(`
+        UPDATE tickets
+        SET team_id = $2,
+            assigned_to = $3,
+            assigned_by = $3,
+            assigned_at = NOW(),
+            status = 'assigned'
+        WHERE id = $1
+    `, [t2.id, b.id, b.adminId]);
+
     const noPolicy = await updateTicket(
         b.adminId,
         t2.id,
@@ -772,7 +812,11 @@ try {
 
         await pool.query(`
             UPDATE tickets
-            SET status = $2::varchar,
+            SET team_id = $3,
+                assigned_to = $4,
+                assigned_by = $4,
+                assigned_at = NOW(),
+                status = $2::varchar,
                 resolution = 'Test resolution',
                 resolved_at = NOW(),
                 closed_at = CASE
@@ -781,7 +825,7 @@ try {
                     ELSE NULL
                 END
             WHERE id = $1
-        `, [ticket.id, status]);
+        `, [ticket.id, status, a.id, a.adminId]);
 
         await reject(
             `${status} ticket cannot be edited`,
@@ -833,6 +877,16 @@ try {
     const concurrent = await makeTicket(
         a, 'Concurrent update test'
     );
+
+    await pool.query(`
+        UPDATE tickets
+        SET team_id = $2,
+            assigned_to = $3,
+            assigned_by = $3,
+            assigned_at = NOW(),
+            status = 'assigned'
+        WHERE id = $1
+    `, [concurrent.id, a.id, a.adminId]);
 
     const results = await Promise.allSettled(
         Array.from(

@@ -24,7 +24,8 @@ import { listNotifications } from '../api/notifications.js';
 import { listTickets } from '../api/tickets.js';
 import TeamWorkloadTable from '../components/team/TeamWorkloadTable.jsx';
 import TicketStatusBadge from '../components/tickets/TicketStatusBadge.jsx';
-import { formatTicketDate } from '../components/tickets/ticketUtils.js';
+import { formatTicketDate, formatTicketStatus } from '../components/tickets/ticketUtils.js';
+import TechnicianWorkspace from '../modules/service-desk/TechnicianWorkspace.jsx';
 import '../styles/live-dashboard.css';
 
 const numberFormat = new Intl.NumberFormat();
@@ -76,12 +77,20 @@ function Panel({ title, error, children }) {
     );
 }
 
-function Distribution({ values }) {
+function Distribution({ values, isStatus = false }) {
     if (!values) {
         return <p className="v2-muted">Information unavailable.</p>;
     }
 
-    const entries = Object.entries(values);
+    const mergedEntries = isStatus
+        ? Object.entries(values).reduce((acc, [key, count]) => {
+            const normalizedKey = key === 'resolving' ? 'in_progress' : key;
+            acc[normalizedKey] = (acc[normalizedKey] || 0) + (Number(count) || 0);
+            return acc;
+        }, {})
+        : values;
+
+    const entries = Object.entries(mergedEntries);
     const total = entries.reduce((sum, [, count]) => sum + count, 0);
 
     return (
@@ -89,7 +98,7 @@ function Distribution({ values }) {
             {entries.map(([key, count]) => (
                 <div key={key}>
                     <div className="live-bar-label">
-                        <span>{label(key)}</span>
+                        <span>{isStatus ? (key === 'resolved' ? 'Resolved / Pending Approval' : formatTicketStatus(key)) : label(key)}</span>
                         <strong>{formatNumber(count)}</strong>
                     </div>
                     <div className="live-bar-track">
@@ -118,10 +127,10 @@ function Trends({ report }) {
     const series = ['created', 'resolved', 'closed', 'reopened'];
 
     const colors = {
-        created: '#00d6d0',
-        resolved: '#4ade80',
-        closed: '#60a5fa',
-        reopened: '#f59e0b'
+        created: '#2B6777',
+        resolved: '#16A34A',
+        closed: '#2563EB',
+        reopened: '#D97706'
     };
 
     const max = Math.max(
@@ -160,14 +169,14 @@ function Trends({ report }) {
                                     x2="676"
                                     y1={y(value)}
                                     y2={y(value)}
-                                    stroke="#334155"
+                                    stroke="#E2E8F0"
                                     strokeDasharray="4 4"
                                 />
                                 <text
                                     x="35"
                                     y={y(value) + 4}
                                     textAnchor="end"
-                                    fill="#94a3b8"
+                                    fill="#64748B"
                                     fontSize="11"
                                 >
                                     {Number(value.toFixed(1))}
@@ -212,7 +221,7 @@ function Trends({ report }) {
                                     key={row.date}
                                     x={x(index)}
                                     y="204"
-                                    fill="#94a3b8"
+                                    fill="#64748B"
                                     fontSize="10"
                                     textAnchor="middle"
                                 >
@@ -451,6 +460,9 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
     const queues = management?.queues;
     const waitingTotal = (summary?.waitingClient ?? 0) + (summary?.waitingInternal ?? 0);
 
+    const inProgressCombined = (summary?.inProgress ?? 0) + (summary?.resolving ?? 0);
+    const resolvedOrClosedClient = (summary?.resolved ?? 0) + (summary?.closed ?? 0);
+
     const metrics = [
         ...(superAdmin ? [
             ['Organizations', org?.total,
@@ -459,9 +471,9 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
             ['Support teams', teamsMeta?.total,
                 teamsMeta ? `${teamsMeta.active} active | ${teamsMeta.suspended} suspended` : '',
                 UsersRound],
-            ['Team Leads', users?.administrators,
-                'Designated operational leads', Users],
-            ['Team Members', users?.team_members,
+            ['Service Desk Admins', users?.administrators,
+                'Designated operational administrators', Users],
+            ['Technicians', users?.team_members,
                 'Assigned support specialists', Users],
             ['Clients', users?.clients,
                 'Registered requester accounts', Users],
@@ -476,56 +488,38 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
                 'Expired license records', ShieldCheck, 'danger']
         ] : []),
 
-        ...(teamMember ? [
-            ['Assigned to me', summary?.total,
-                'Tickets your Team Lead gave you', Ticket],
-            ['Open tickets', summary?.open,
-                'Active assigned work', Activity],
-            ['In progress', summary?.inProgress,
-                'Work has started', Activity],
-            ['Resolving', summary?.resolving,
-                'Being investigated or fixed', Clock],
-            ['Completed', summary?.completed,
-                'Submitted or closed', CheckCircle2],
-            ['Reopened / Rework', summary?.reopened,
-                'Returned for follow-up', AlertTriangle, 'warning']
-        ] : teamLead ? [
+        ...(teamMember ? [] : teamLead ? [
             ['Team tickets', summary?.total,
                 user.teamName ? `Team: ${user.teamName}` : 'Assigned to your team', Ticket],
             ['Unassigned queue', summary?.unassigned,
-                'Awaiting Team Lead assignment', AlertTriangle, summary?.unassigned ? 'warning' : ''],
+                'Awaiting Service Desk Admin assignment', AlertTriangle, summary?.unassigned ? 'warning' : ''],
             ['Assigned tickets', summary?.assigned,
                 'Assigned inside your team', UsersRound],
-            ['In progress', summary?.inProgress,
+            ['In Progress', inProgressCombined,
                 'Active technician work', Activity],
-            ['Resolving', summary?.resolving,
-                'Verification in progress', Clock],
             ['Waiting', waitingTotal,
-                `${summary?.waitingClient ?? 0} client | ${summary?.waitingInternal ?? 0} internal`, Clock],
-            ['Awaiting review', reviews?.pendingReview,
-                'Completed work pending closure', CheckCircle2],
+                `${summary?.waitingClient ?? 0} Pending User | ${summary?.waitingInternal ?? 0} Waiting Internal`, Clock],
+            ['Pending Approval', reviews?.pendingReview,
+                'Resolved work pending closure approval', CheckCircle2],
             ['Reopened / Rework', summary?.reopened,
                 'Returned for rework or client reopened', AlertTriangle, summary?.reopened ? 'warning' : ''],
             ['Closed tickets', summary?.closed,
-                'Final Team Lead closures', ShieldCheck]
+                'Final Service Desk Admin closures', ShieldCheck]
+        ] : superAdmin ? [
+            ['Total tickets', summary?.total, 'All ticket records', Ticket],
+            ['Open tickets', summary?.open, 'Awaiting completion', Activity],
+            ['In Progress', inProgressCombined, 'Active team work', Activity],
+            ['Completed tickets', summary?.completed, 'Resolved or closed', CheckCircle2],
+            ['Closed tickets', summary?.closed, 'Completed and closed', ShieldCheck]
         ] : [
-            [staff ? 'Total tickets' : 'My tickets',
-                summary?.total, 'All ticket records', Ticket],
-            ['Open tickets', summary?.open,
-                'Awaiting completion', Activity],
-            ...(superAdmin ? [
-                ['In progress', summary?.inProgress,
-                    'Active team work', Activity],
-                ['Completed tickets', summary?.completed,
-                    'Resolved or closed', CheckCircle2]
-            ] : [
-                ['Resolving', summary?.resolving,
-                    'Being investigated or fixed', Clock],
-                ['Completed / Review', summary?.resolved,
-                    'Awaiting Team Lead closure', CheckCircle2]
-            ]),
-            ['Closed tickets', summary?.closed,
-                'Completed and closed', ShieldCheck]
+            ['Open Tickets', summary?.open,
+                'Active support requests', Ticket],
+            ['In Progress', inProgressCombined,
+                'Currently being worked on by support', Activity],
+            ['Pending Your Action', summary?.waitingClient,
+                'Awaiting your reply or confirmation', Clock, summary?.waitingClient ? 'warning' : ''],
+            ['Resolved Tickets', resolvedOrClosedClient,
+                'Completed and closed requests', CheckCircle2]
         ]),
 
         ...(staff ? [
@@ -545,17 +539,17 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
                     <div className="live-eyebrow">NITEOPS SERVICE DESK</div>
                     <h1>
                         {superAdmin ? 'Platform overview' :
-                            teamLead ? 'Team Lead dashboard' :
-                                teamMember ? 'Team Member dashboard' :
-                                    'My support workspace'}
+                            teamLead ? 'Service Desk Admin dashboard' :
+                                teamMember ? 'Technician dashboard' :
+                                    'Client support overview'}
                     </h1>
                     <p>
                         {teamMember
-                            ? 'Your assigned tickets and how far along they are.'
+                            ? 'Monitor assigned work, SLA risks, and active customer updates.'
                             : teamLead
-                                ? `${user.teamName ? `${user.teamName} — ` : ''}Team queues, workload, reviews, and SLA compliance.`
+                                ? `${user.teamName ? `${user.teamName} — ` : ''}Team queues, workload, pending approvals, and SLA compliance.`
                                 : isClient
-                                    ? 'Submit support requests, follow ticket progress, and check updates.'
+                                    ? 'Create support tickets, follow progress, and reply directly to your support team.'
                                     : 'Monitor service desk activity and operational performance.'}
                     </p>
                 </div>
@@ -574,7 +568,7 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
                             className="v2-primary-button"
                             onClick={() => (onCreateTicket ? onCreateTicket() : onNavigate('tickets'))}
                         >
-                            <Plus size={17} /> Create ticket
+                            <Plus size={17} /> Create Ticket
                         </button>
                     )}
 
@@ -593,17 +587,36 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
             </div>
 
             {loading ? (
-                <section className="v2-panel" role="status">
-                    <div className="v2-empty-state">
-                        <RefreshCw className="live-spinner" size={28} />
-                        <p>Loading live dashboard...</p>
+                <div className="v2-stack" role="status" aria-label="Loading live dashboard">
+                    <div className="v2-metrics">
+                        {[1, 2, 3, 4].map(item => (
+                            <div key={item} className="v2-metric">
+                                <div className="niteops-skeleton niteops-skeleton-line" style={{ width: '55%', marginBottom: 10 }} />
+                                <div className="niteops-skeleton niteops-skeleton-line" style={{ height: 28, width: '40%', marginBottom: 8 }} />
+                                <div className="niteops-skeleton niteops-skeleton-line" style={{ width: '75%' }} />
+                            </div>
+                        ))}
                     </div>
-                </section>
+                    <section className="v2-panel">
+                        <div className="niteops-skeleton niteops-skeleton-block" style={{ height: 180 }} />
+                    </section>
+                </div>
             ) : (
                 <>
                     {errors.summary && (
-                        <div className="live-error" role="alert">
-                            Dashboard summary: {errors.summary}
+                        <div
+                            className="live-error"
+                            role="alert"
+                            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}
+                        >
+                            <span>Dashboard summary: {errors.summary}</span>
+                            <button
+                                type="button"
+                                className="live-secondary-button"
+                                onClick={() => setRevision(value => value + 1)}
+                            >
+                                Retry
+                            </button>
                         </div>
                     )}
 
@@ -613,18 +626,28 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
                         </div>
                     )}
 
-                    <div className="v2-metrics">
-                        {metrics.map(([title, value, detail, icon, tone]) => (
-                            <Metric
-                                key={title}
-                                title={title}
-                                value={value}
-                                detail={detail}
-                                icon={icon}
-                                tone={tone}
-                            />
-                        ))}
-                    </div>
+                    {metrics.length > 0 && (
+                        <div className="v2-metrics">
+                            {metrics.map(([title, value, detail, icon, tone]) => (
+                                <Metric
+                                    key={title}
+                                    title={title}
+                                    value={value}
+                                    detail={detail}
+                                    icon={icon}
+                                    tone={tone}
+                                />
+                            ))}
+                        </div>
+                    )}
+
+                    {teamMember && (
+                        <TechnicianWorkspace
+                            summaryData={data.summary}
+                            onNavigate={onNavigate}
+                            revision={revision}
+                        />
+                    )}
 
                     {!isClient && (
                         <>
@@ -649,7 +672,7 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
 
                             <div className="live-two-column">
                                 <Panel title="Ticket status" error={errors.summary}>
-                                    <Distribution values={data.summary?.byStatus} />
+                                    <Distribution values={data.summary?.byStatus} isStatus />
                                 </Panel>
 
                                 <Panel title="Priority distribution" error={errors.summary}>
@@ -675,7 +698,6 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
                                                     <th>Ticket</th>
                                                     <th>Subject</th>
                                                     <th>Progress</th>
-                                                    <th>Support team</th>
                                                     <th>Updated</th>
                                                     <th />
                                                 </tr>
@@ -691,7 +713,6 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
                                                                 reviewStatus={ticket.review_status}
                                                             />
                                                         </td>
-                                                        <td>{ticket.team_name || 'Awaiting assignment'}</td>
                                                         <td>{formatTicketDate(ticket.updated_at)}</td>
                                                         <td>
                                                             <button
@@ -710,7 +731,7 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
                                 )}
                             </Panel>
 
-                            <Panel title="Recent notifications" error="">
+                            <Panel title="Recent Activity" error="">
                                 {!clientFeed.notifications.length ? (
                                     <div className="v2-empty-state">
                                         <Bell size={28} />
@@ -814,10 +835,10 @@ export default function DashboardPage({ user, onNavigate, onCreateTicket }) {
                                                     <tr>
                                                         <th>Team</th>
                                                         <th>Organization</th>
-                                                        <th>Team Lead</th>
+                                                        <th>Service Desk Admin</th>
                                                         <th>Members</th>
                                                         <th>Open tickets</th>
-                                                        <th>Pending review</th>
+                                                        <th>Pending Approval</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>

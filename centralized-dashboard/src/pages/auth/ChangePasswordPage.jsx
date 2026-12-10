@@ -109,7 +109,7 @@ export default function ChangePasswordPage() {
 
                         <LockKeyhole
                             size={28}
-                            color="#00D6D0"
+                            color="#2B6777"
                         />
 
                         <h1>Change your password</h1>

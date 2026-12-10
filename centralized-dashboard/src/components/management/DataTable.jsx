@@ -23,13 +23,17 @@ export default function DataTable({
                 </thead>
                 <tbody>
                     {loading ? (
-                        <tr>
-                            <td colSpan={columns.length}>
-                                <span className="management-inline-status" role="status">
-                                    Loading records...
-                                </span>
-                            </td>
-                        </tr>
+                        [0, 1, 2, 3].map(rowIdx => (
+                            <tr key={`skeleton-${rowIdx}`} aria-hidden="true">
+                                {columns.map((column, colIdx) => (
+                                    <td key={`${column.key}-${rowIdx}`}>
+                                        <span
+                                            className={`niteops-skeleton h-sm ${colIdx % 2 === 0 ? 'w-90' : 'w-70'}`}
+                                        />
+                                    </td>
+                                ))}
+                            </tr>
+                        ))
                     ) : rows.length === 0 ? (
                         <tr>
                             <td colSpan={columns.length}>

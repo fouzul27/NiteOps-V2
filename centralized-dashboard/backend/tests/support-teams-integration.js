@@ -51,7 +51,9 @@ const {
     createPublicReply,
     createInternalNote,
     listTicketMessages,
-    listTicketHistory
+    listTicketHistory,
+    listTicketTimeline,
+    listTicketAttachments
 } = await import('../src/services/ticket.service.js');
 const {
     listNotifications
@@ -373,16 +375,20 @@ try {
     // Normalize ticketB1 ownership to Team 1B if Team 1A won the race, or just verify winner owns & loser is blocked
     const loserLeadId = winnerTeam === team1AId ? lead1BId : lead1AId;
     const loserAssigneeId = winnerTeam === team1AId ? member1BId : member1AId;
-    const claimedB1 = (await getTicketDetails(loserLeadId, ticketB1.id)).ticket;
+    await reject(
+        'Non-owning Team Lead cannot read ticket claimed by another team',
+        () => getTicketDetails(loserLeadId, ticketB1.id),
+        'TICKET_NOT_FOUND'
+    );
     await reject(
         'Non-owning Team Lead cannot reassign already-claimed ticket',
         () => assignTicket(loserLeadId, ticketB1.id, {
             assigneeId: loserAssigneeId,
-            version: claimedB1.version
+            version: ticketB1.version + 1
         }),
         'ACCESS_DENIED'
     );
-    pass('Simultaneous assignment race protection & shared visibility verified');
+    pass('Simultaneous assignment race protection & team ownership isolation verified');
 
     // 7. Team Lead A claims ticketA1 & ticketA2, verifies Team Lead B shared read-only visibility + internal isolation
     const assignedA1 = await assignTicket(lead1AId, ticketA1.id, {
@@ -420,14 +426,32 @@ try {
     const clientMessages = await listTicketMessages(client1AId, ticketA1.id, {});
     assert.equal(clientMessages.messages.every(m => m.visibility === 'public'), true);
 
-    // Team Lead B CAN see ticketA1 progress/assignment metadata, CANNOT modify or see Team A internal notes!
-    const leadBSharedView = await getTicketDetails(lead1BId, ticketA1.id);
-    assert.equal(leadBSharedView.ticket.team_id, team1AId);
-    assert.equal(leadBSharedView.ticket.assigned_by, lead1AId);
-    assert.equal(leadBSharedView.ticket.assigned_to, member1AId);
-    assert.equal(leadBSharedView.access.isOwningTeam, false);
-    const leadBMessages = await listTicketMessages(lead1BId, ticketA1.id, {});
-    assert.equal(leadBMessages.messages.every(m => m.visibility === 'public'), true);
+    // Team Lead B is strictly isolated from Team A-owned tickets and internal notes
+    await reject(
+        'Non-owning Team Lead cannot read Team A ticket details',
+        () => getTicketDetails(lead1BId, ticketA1.id),
+        'TICKET_NOT_FOUND'
+    );
+    await reject(
+        'Non-owning Team Lead cannot list Team A ticket messages',
+        () => listTicketMessages(lead1BId, ticketA1.id, {}),
+        'TICKET_NOT_FOUND'
+    );
+    await reject(
+        'Non-owning Team Lead cannot read Team A ticket history',
+        () => listTicketHistory(lead1BId, ticketA1.id, {}),
+        'TICKET_NOT_FOUND'
+    );
+    await reject(
+        'Non-owning Team Lead cannot read Team A ticket timeline',
+        () => listTicketTimeline(lead1BId, ticketA1.id, {}),
+        'TICKET_NOT_FOUND'
+    );
+    await reject(
+        'Non-owning Team Lead cannot list Team A ticket attachments',
+        () => listTicketAttachments(lead1BId, ticketA1.id, {}),
+        'TICKET_NOT_FOUND'
+    );
     await reject(
         'Non-owning Team Lead cannot change ticket status',
         () => updateTicketStatus(lead1BId, ticketA1.id, {
@@ -457,7 +481,7 @@ try {
         leadBNotifications.notifications.some(n => n.notification_type === 'ticket_internal_note'),
         false
     );
-    pass('Shared read-only visibility and strict internal/team isolation verified');
+    pass('Strict team isolation and internal note confidentiality verified');
 
     // Submit resolution for review
     const resolvedA1 = await resolveTicket(member1AId, ticketA1.id, {

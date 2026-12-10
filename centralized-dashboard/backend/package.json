@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node scripts/run-tests.js",
+    "verify:isolated": "node scripts/run-isolated-tests.js",
     "lint": "eslint . --max-warnings 254",
     "audit:prod": "npm audit --omit=dev --audit-level=high",
     "start": "node src/server.js",
@@ -16,6 +17,7 @@
     "admin:init": "node scripts/create-super-admin.js",
     "test:rbac": "node tests/rbac-security.js",
     "test:license": "node tests/license-security.js",
+    "demo:init": "node scripts/initialize-demo.js",
     "test:organization": "node tests/organization-registration.js",
     "test:organization:integration": "node tests/organization-integration.js",
     "test:license:management": "node tests/license-management.js",

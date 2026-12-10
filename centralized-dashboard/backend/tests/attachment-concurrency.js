@@ -6,11 +6,14 @@ import {
 } from 'node:crypto';
 
 import pool from '../src/config/database.js';
+import { assertTestCleanupAllowed, assertTestDatabaseEnvironment } from './helpers/test-db.js';
 
 
 let passed = 0;
 
 let organizationId;
+
+let teamId;
 
 let administratorId;
 
@@ -122,58 +125,124 @@ async function runConcurrentUploads(total) {
 }
 
 
+async function cleanupOrganizationFixture(orgId) {
+    if (!orgId) {
+        return;
+    }
+
+    const cleanupDb = await pool.connect();
+    try {
+        await cleanupDb.query('BEGIN');
+        await cleanupDb.query(
+            'DELETE FROM users WHERE organization_id = $1',
+            [orgId]
+        );
+        await cleanupDb.query(
+            'DELETE FROM support_teams WHERE organization_id = $1',
+            [orgId]
+        );
+        await cleanupDb.query(
+            'DELETE FROM organizations WHERE id = $1',
+            [orgId]
+        );
+        await cleanupDb.query('COMMIT');
+    } catch (cleanupError) {
+        await cleanupDb.query('ROLLBACK').catch(() => {});
+        throw cleanupError;
+    } finally {
+        cleanupDb.release();
+    }
+}
+
+
 try {
 
-    if (
-        process.env.NODE_ENV !== 'development' ||
-        process.env.DB_NAME !== 'niteops_v2' ||
-        !['localhost', '127.0.0.1', '::1']
-            .includes(process.env.DB_HOST)
-    ) {
-
-        throw new Error(
-            'Tests require the local development database'
-        );
-    }
+    assertTestDatabaseEnvironment();
 
 
     console.log('\n===== TEST FIXTURE =====');
 
-    const fixture = await pool.query(`
-        SELECT
-            o.id AS organization_id,
-            u.id AS administrator_id
-        FROM organizations o
-        JOIN users u
-          ON u.organization_id = o.id
-        WHERE u.role = 'administrator'
-          AND u.status = 'active'
-          AND o.status = 'active'
-        LIMIT 1
-    `);
+    const suffix = randomUUID().slice(0, 8);
+    organizationId = randomUUID();
+    teamId = randomUUID();
+    administratorId = randomUUID();
 
-    assert.equal(fixture.rowCount, 1);
+    const setupDb = await pool.connect();
+    try {
+        await setupDb.query('BEGIN');
 
-    organizationId =
-        fixture.rows[0].organization_id;
+        await setupDb.query(`
+            INSERT INTO organizations (
+                id, code, name, email, status
+            )
+            VALUES ($1, $2, $3, $4, 'active')
+        `, [
+            organizationId,
+            `ATT-CONC-${suffix}`,
+            `Attachment Concurrency Test ${suffix}`,
+            `att-conc-${suffix}@example.invalid`
+        ]);
 
-    administratorId =
-        fixture.rows[0].administrator_id;
+        await setupDb.query(`
+            INSERT INTO support_teams (
+                id, organization_id, name, status
+            )
+            VALUES ($1, $2, $3, 'active')
+        `, [
+            teamId,
+            organizationId,
+            `Attachment Concurrency Team ${suffix}`
+        ]);
 
-    pass('Development organization available');
+        await setupDb.query(`
+            INSERT INTO users (
+                id, organization_id, team_id,
+                name, username, email,
+                password_hash, role,
+                status, must_change_password
+            )
+            VALUES (
+                $1, $2, $3,
+                'Attachment Concurrency Admin', $4, $5,
+                'TEST_ONLY_INVALID_HASH',
+                'administrator', 'active', FALSE
+            )
+        `, [
+            administratorId,
+            organizationId,
+            teamId,
+            `att-conc-admin-${suffix}`,
+            `att-conc-admin-${suffix}@example.invalid`
+        ]);
+
+        await setupDb.query('COMMIT');
+    } catch (setupError) {
+        await setupDb.query('ROLLBACK').catch(() => {});
+        throw setupError;
+    } finally {
+        setupDb.release();
+    }
+
+    pass('Isolated test organization and support team prepared');
 
 
     const ticket = await pool.query(`
         INSERT INTO tickets (
             organization_id,
+            team_id,
             created_by,
+            assigned_to,
+            assigned_by,
+            assigned_at,
+            status,
             subject,
             description
         )
-        VALUES ($1, $2, $3, $4)
+        VALUES ($1, $2, $3, $3, $3, NOW(), 'assigned', $4, $5)
         RETURNING id
     `, [
         organizationId,
+        teamId,
         administratorId,
         'Attachment concurrency test',
         'Temporary concurrent attachment capacity test'
@@ -485,6 +554,8 @@ try {
 
     try {
 
+        await assertTestCleanupAllowed(pool);
+
         if (ticketId) {
 
             await pool.query(`
@@ -515,11 +586,11 @@ try {
                 remaining.rows[0].total,
                 0
             );
-
-            console.log(
-                'Temporary test ticket cleaned.'
-            );
         }
+
+        await cleanupOrganizationFixture(organizationId);
+
+        console.log('Temporary test fixture cleaned.');
 
     } catch (error) {
 

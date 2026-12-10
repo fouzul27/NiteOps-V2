@@ -220,9 +220,9 @@ export default function ResolutionReviewPage({ onOpenTicket }) {
         <section className="management-page">
             <div className="management-heading">
                 <div>
-                    <span className="management-eyebrow"><CheckCircle2 size={15} /> {user.teamName || 'Team Review'}</span>
-                    <h1>Resolution Review</h1>
-                    <p>Inspect completed resolutions from your team, approve and finalize closure, or return work for rework.</p>
+                    <span className="management-eyebrow"><CheckCircle2 size={15} /> {user.teamName || 'Approval Queue'}</span>
+                    <h1>Pending Approval &amp; Review</h1>
+                    <p>Inspect completed resolutions from your support team, approve and finalize closure, or return work for rework.</p>
                 </div>
                 <button type="button" className="management-button secondary" onClick={() => setRefresh(v => v + 1)} disabled={loading}>
                     <RefreshCw size={16} /> Refresh
@@ -235,11 +235,18 @@ export default function ResolutionReviewPage({ onOpenTicket }) {
                 </p>
             )}
             {success && <p className="management-success" role="status">{success}</p>}
-            {error && <p className="management-error" role="alert">{error}</p>}
+            {error && (
+                <div className="management-error" role="alert">
+                    <span>{error}</span>
+                    <button type="button" className="management-button secondary compact" onClick={() => setRefresh(v => v + 1)}>
+                        Retry
+                    </button>
+                </div>
+            )}
 
             <div className="integration-tabs" role="group" aria-label="Review queue filter" style={{ marginBottom: '12px' }}>
                 {[
-                    ['pending_review', 'Awaiting review'],
+                    ['pending_review', 'Pending Approval'],
                     ['reopened', 'Reopened / Rework'],
                     ['closed', 'Closed']
                 ].map(([value, label]) => (
@@ -280,9 +287,9 @@ export default function ResolutionReviewPage({ onOpenTicket }) {
             >
                 {reviewTarget && (
                     <form className="management-form" onSubmit={submitReviewForm}>
-                        <div className="management-muted" style={{ background: '#0b1423', padding: '10px 12px', borderRadius: '8px', border: '1px solid #24364d' }}>
-                            <strong>Submitted resolution:</strong>
-                            <p style={{ margin: '6px 0 0', color: '#e2e8f0' }}>{reviewTarget.resolution || 'No resolution text provided.'}</p>
+                        <div className="management-muted" style={{ background: 'var(--niteops-surface-muted, #F8FAFC)', padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--niteops-border, #C8D8E4)' }}>
+                            <strong style={{ color: 'var(--niteops-text, #1F2937)' }}>Submitted resolution:</strong>
+                            <p style={{ margin: '6px 0 0', color: 'var(--niteops-text, #1F2937)' }}>{reviewTarget.resolution || 'No resolution text provided.'}</p>
                         </div>
                         <label className="management-field">
                             <span>Review decision</span>

@@ -6,7 +6,6 @@ const statuses = [
     'new',
     'assigned',
     'in_progress',
-    'resolving',
     'waiting_client',
     'waiting_internal',
     'resolved',
@@ -22,7 +21,6 @@ const queues = [
     'my_tickets',
     'pending_review',
     'in_progress',
-    'resolving',
     'waiting_client',
     'waiting_internal',
     'resolved',
@@ -38,13 +36,12 @@ const queueLabels = {
     other_teams: 'Assigned to Other Teams',
     assigned: 'Assigned',
     my_tickets: 'My Tickets',
-    pending_review: 'Awaiting Review',
+    pending_review: 'Pending Approval',
     in_progress: 'In Progress',
-    resolving: 'Resolving',
-    waiting_client: 'Waiting for Client',
-    waiting_internal: 'Waiting Internally',
-    resolved: 'Completed / Awaiting Review',
-    reopened: 'Reopened / Rework',
+    waiting_client: 'Pending User',
+    waiting_internal: 'Waiting Internal',
+    resolved: 'Resolved / Approval Queue',
+    reopened: 'Reopened',
     closed: 'Closed',
     sla_at_risk: 'SLA At Risk',
     sla_breached: 'SLA Breached'
@@ -73,10 +70,10 @@ export default function TicketFilters({
 
     // Team members work a personal queue; Team Leads get shared/team queues.
     const queueOptions = isTeamMember
-        ? queues.filter(queue => !['unassigned', 'my_tickets', 'my_team', 'other_teams'].includes(queue))
+        ? queues.filter(queue => !['unassigned', 'my_tickets', 'my_team', 'other_teams', 'pending_review'].includes(queue))
         : isSuperAdmin
             ? queues.filter(queue => !['my_team', 'other_teams'].includes(queue))
-            : queues;
+            : queues.filter(queue => queue !== 'other_teams');
 
     function update(key, value) {
         onChange({ ...filters, [key]: value, page: 1 });
@@ -109,7 +106,7 @@ export default function TicketFilters({
                 <select value={filters.priority} onChange={event => update('priority', event.target.value)}>
                     <option value="all">All priorities</option>
                     {['low', 'medium', 'high', 'critical'].map(value => (
-                        <option key={value} value={value}>{value}</option>
+                        <option key={value} value={value}>{formatTicketLabel(value)}</option>
                     ))}
                 </select>
             </label>
@@ -118,7 +115,7 @@ export default function TicketFilters({
                 <select value={filters.impact} onChange={event => update('impact', event.target.value)}>
                     <option value="all">All impacts</option>
                     {['low', 'medium', 'high'].map(value => (
-                        <option key={value} value={value}>{value}</option>
+                        <option key={value} value={value}>{formatTicketLabel(value)}</option>
                     ))}
                 </select>
             </label>

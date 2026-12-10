@@ -1,7 +1,6 @@
 const ALL = ['super_admin', 'administrator', 'team_member', 'client'];
 const STAFF = ['super_admin', 'administrator'];
 const SUPER = ['super_admin'];
-const LEAD = ['administrator'];
 const MEMBER = ['team_member'];
 
 const sections = [
@@ -12,24 +11,23 @@ const sections = [
             {
                 id: 'tickets',
                 label: 'Service Desk',
-                labels: { team_member: 'My Tickets' },
+                labels: {
+                    team_member: 'My Tickets',
+                    client: 'My Tickets'
+                },
                 roles: ALL
             },
-            { id: 'my-team', label: 'My Team', roles: LEAD },
-            { id: 'clients', label: 'Clients', roles: LEAD },
-            { id: 'resolution-review', label: 'Resolution Review', roles: LEAD },
             { id: 'completed-work', label: 'Completed Work', roles: MEMBER }
         ]
     },
     {
-        title: 'Platform Administration',
+        title: 'Administration',
         items: [
-            { id: 'organizations', label: 'Organizations', roles: SUPER },
-            { id: 'teams', label: 'Support Teams', roles: SUPER },
-            { id: 'users', label: 'User Management', roles: SUPER },
-            { id: 'licenses', label: 'Licenses', roles: STAFF },
-            { id: 'sla', label: 'SLA Policies', roles: STAFF },
-            { id: 'reports', label: 'Reports', roles: STAFF }
+            { id: 'organizations', label: 'Organizations', roles: STAFF },
+            { id: 'teams', label: 'Support Teams', roles: STAFF },
+            { id: 'users', label: 'User Management', roles: STAFF },
+            { id: 'licenses', label: 'Licenses', roles: SUPER },
+            { id: 'sla', label: 'SLA Policies', roles: STAFF }
         ]
     },
     {
@@ -40,6 +38,11 @@ const sections = [
         ]
     }
 ];
+
+// Authorized secondary routes reachable via in-page links/buttons
+const SECONDARY_ROUTES = Object.freeze({
+    administrator: ['resolution-review', 'my-team', 'clients', 'licenses']
+});
 
 export function getNavigation(role) {
     return sections.map(section => ({
@@ -54,6 +57,9 @@ export function getNavigation(role) {
 }
 
 export function canAccessRoute(role, route) {
+    if (SECONDARY_ROUTES[role]?.includes(route)) {
+        return true;
+    }
     return getNavigation(role).some(section =>
         section.items.some(item => item.id === route)
     );

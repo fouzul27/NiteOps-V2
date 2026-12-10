@@ -311,7 +311,14 @@ export default function LicensesPage() {
             </div>
 
             {success && <p className="management-success" role="status">{success}</p>}
-            {(directoryError || licenseError) && <p className="management-error" role="alert">{directoryError || licenseError}</p>}
+            {(directoryError || licenseError) && (
+                <div className="management-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <span>{directoryError || licenseError}</span>
+                    <button type="button" className="management-button secondary" onClick={() => setRefresh(value => value + 1)}>
+                        Retry
+                    </button>
+                </div>
+            )}
 
             {isSuperAdmin && (
                 <section className="management-panel">
@@ -362,7 +369,7 @@ export default function LicensesPage() {
                         )}
                     </div>
                     {licenseLoading ? (
-                        <p className="management-inline-status" role="status">Loading license details...</p>
+                        <div className="niteops-skeleton niteops-skeleton-block" role="status" aria-label="Loading license details" />
                     ) : license ? (
                         <LicenseDetails license={license} isSuperAdmin={isSuperAdmin} onAction={beginAction} />
                     ) : (

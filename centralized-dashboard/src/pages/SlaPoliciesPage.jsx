@@ -289,7 +289,14 @@ export default function SlaPoliciesPage() {
                 </p>
             )}
             {success && <p className="management-success" role="status">{success}</p>}
-            {loadError && <p className="management-error" role="alert">{loadError}</p>}
+            {loadError && (
+                <div className="management-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <span>{loadError}</span>
+                    <button type="button" className="management-button secondary" onClick={() => setRefresh(value => value + 1)}>
+                        Retry
+                    </button>
+                </div>
+            )}
 
             <section className="management-panel">
                 <div className="management-panel-heading">

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 import pool from '../src/config/database.js';
+import { assertTestCleanupAllowed, assertTestDatabaseEnvironment } from './helpers/test-db.js';
 
 import {
     createTicket,
@@ -58,6 +59,17 @@ async function createFixture(label) {
             `${fixture.id}@example.invalid`
         ]);
 
+        await db.query(`
+            INSERT INTO support_teams (
+                id, organization_id, name, status
+            )
+            VALUES ($1, $2, $3, 'active')
+        `, [
+            fixture.id,
+            fixture.id,
+            `Ticket Details Team ${label}`
+        ]);
+
         for (const user of [
             {
                 id: fixture.adminId,
@@ -77,6 +89,7 @@ async function createFixture(label) {
                 INSERT INTO users (
                     id,
                     organization_id,
+                    team_id,
                     name,
                     username,
                     email,
@@ -86,12 +99,13 @@ async function createFixture(label) {
                     must_change_password
                 )
                 VALUES (
-                    $1, $2, $3, $4, $5,
+                    $1, $2, $3, $4, $5, $6,
                     'TEST_ONLY_INVALID_HASH',
-                    $6, 'active', FALSE
+                    $7, 'active', FALSE
                 )
             `, [
                 user.id,
+                fixture.id,
                 fixture.id,
                 `Details Test ${user.role}`,
                 `details-${user.id}`,
@@ -145,6 +159,7 @@ async function cleanup(fixture) {
 
     try {
 
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
 
         const identity = await db.query(`
@@ -197,6 +212,11 @@ async function cleanup(fixture) {
         `, [fixture.id]);
 
         await db.query(`
+            DELETE FROM support_teams
+            WHERE organization_id = $1
+        `, [fixture.id]);
+
+        await db.query(`
             DELETE FROM organizations
             WHERE id = $1 AND name = $2
         `, [fixture.id, fixture.name]);
@@ -219,16 +239,7 @@ async function cleanup(fixture) {
 
 try {
 
-    if (
-        process.env.NODE_ENV !== 'development' ||
-        process.env.DB_NAME !== 'niteops_v2' ||
-        !['localhost', '127.0.0.1', '::1']
-            .includes(process.env.DB_HOST)
-    ) {
-        throw new Error(
-            'Tests restricted to local development'
-        );
-    }
+    assertTestDatabaseEnvironment();
 
     const superAdmin = await pool.query(`
         SELECT id
@@ -294,10 +305,13 @@ try {
 
     await pool.query(`
         UPDATE tickets
-        SET assigned_to = $2,
+        SET team_id = $3,
+            assigned_to = $2,
+            assigned_by = $2,
+            assigned_at = NOW(),
             status = 'in_progress'
         WHERE id = $1
-    `, [t1.id, a.adminId]);
+    `, [t1.id, a.adminId, a.id]);
 
 
     console.log('\n===== TICKET DETAILS =====');

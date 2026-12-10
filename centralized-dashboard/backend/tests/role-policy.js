@@ -115,10 +115,10 @@ test('Super Admin gets no extra row filter; Team Lead has shared org read scope'
             { id: memberId, role: 'administrator', organization_id: orgAId, team_id: teamAId },
             leadBuilder.parameter
         ),
-        't.organization_id = $1'
+        't.organization_id = $1 AND (t.team_id IS NULL OR t.team_id = $2)'
     );
 
-    assert.deepEqual(leadBuilder.values, [orgAId]);
+    assert.deepEqual(leadBuilder.values, [orgAId, teamAId]);
 });
 
 test('Client is limited to tickets they created inside their organization', () => {
@@ -230,7 +230,7 @@ test('Condition never embeds the actor id in SQL text', () => {
         );
 
         assert.equal(condition.includes('DROP'), false);
-        assert.match(condition, /= \$\d$/);
+        assert.match(condition, /= \$\d(?:\)|$)/);
     }
 });
 

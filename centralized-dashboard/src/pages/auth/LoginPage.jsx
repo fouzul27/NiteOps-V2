@@ -15,7 +15,7 @@ import MfaChallenge from './MfaChallenge.jsx';
 
 import '../../styles/auth.css';
 
-export default function LoginPage({ onLogin, onVerifyMfa }) {
+export default function LoginPage({ onLogin, onVerifyMfa, sessionExpired = false }) {
 
     const [identifier, setIdentifier] = useState('');
     const [password, setPassword] = useState('');
@@ -152,6 +152,13 @@ export default function LoginPage({ onLogin, onVerifyMfa }) {
                         </p>
 
                     </header>
+
+                    {sessionExpired && !error && (
+                        <div className="v2-auth-error" role="status" style={{ marginBottom: '16px', marginTop: 0, background: '#FFFBEB', borderColor: '#FDE68A', color: '#92400E' }}>
+                            <AlertCircle size={17} style={{ color: '#D97706' }} />
+                            <span>Your session expired. Please sign in again.</span>
+                        </div>
+                    )}
 
                     <form onSubmit={handleSubmit}>
 

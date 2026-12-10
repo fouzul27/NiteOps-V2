@@ -10,6 +10,7 @@ import FormDialog from '../components/management/FormDialog.jsx';
 import Pagination from '../components/management/Pagination.jsx';
 import StatusBadge from '../components/management/StatusBadge.jsx';
 import { getRoleLabel } from '../config/roles.js';
+import { useAuth } from '../hooks/useAuth.js';
 import '../styles/management.css';
 import '../styles/live-dashboard.css';
 
@@ -78,7 +79,7 @@ function TeamCreateForm({ organizations, busy, onClose, onSubmit }) {
             return;
         }
         if (form.leadPassword !== form.leadConfirmPassword) {
-            setError('Team Lead password and confirmation do not match.');
+            setError('Service Desk Admin password and confirmation do not match.');
             return;
         }
         if (
@@ -109,7 +110,7 @@ function TeamCreateForm({ organizations, busy, onClose, onSubmit }) {
     return (
         <form className="management-form" onSubmit={submit}>
             <p className="management-muted">
-                Creates an operational support team and registers its single designated Team Lead atomically.
+                Creates an operational support team and registers its single designated Service Desk Admin atomically.
             </p>
             {licenseLoading && (
                 <p className="management-inline-status" role="status">
@@ -146,7 +147,7 @@ function TeamCreateForm({ organizations, busy, onClose, onSubmit }) {
                         onChange={event => update('name', event.target.value)}
                         minLength={2}
                         maxLength={150}
-                        placeholder="e.g. Network Operations"
+                        placeholder="e.g. Infrastructure Support"
                         required
                     />
                 </label>
@@ -159,7 +160,7 @@ function TeamCreateForm({ organizations, busy, onClose, onSubmit }) {
                     />
                 </label>
                 <label className="management-field">
-                    <span>Team Lead name</span>
+                    <span>Service Desk Admin name</span>
                     <input
                         value={form.leadName}
                         onChange={event => update('leadName', event.target.value)}
@@ -169,7 +170,7 @@ function TeamCreateForm({ organizations, busy, onClose, onSubmit }) {
                     />
                 </label>
                 <label className="management-field">
-                    <span>Team Lead username</span>
+                    <span>Service Desk Admin username</span>
                     <input
                         value={form.leadUsername}
                         onChange={event => update('leadUsername', event.target.value)}
@@ -180,7 +181,7 @@ function TeamCreateForm({ organizations, busy, onClose, onSubmit }) {
                     />
                 </label>
                 <label className="management-field">
-                    <span>Team Lead email</span>
+                    <span>Service Desk Admin email</span>
                     <input
                         type="email"
                         value={form.leadEmail}
@@ -221,7 +222,7 @@ function TeamCreateForm({ organizations, busy, onClose, onSubmit }) {
                     Cancel
                 </button>
                 <button type="submit" className="management-button primary" disabled={busy}>
-                    {busy ? 'Creating...' : 'Create team & lead'}
+                    {busy ? 'Creating...' : 'Create team & admin'}
                 </button>
             </div>
         </form>
@@ -270,7 +271,7 @@ function TeamMemberCreateForm({ team, busy, onClose, onSubmit }) {
     return (
         <form className="management-form" onSubmit={submit}>
             <p className="management-muted">
-                Registers a new Team Member in <strong>{team.name}</strong> ({team.organization_name}).
+                Registers a new Technician in <strong>{team.name}</strong> ({team.organization_name}).
             </p>
             <div className="management-form-grid">
                 <label className="management-field">
@@ -298,7 +299,7 @@ function TeamMemberCreateForm({ team, busy, onClose, onSubmit }) {
             <div className="management-dialog-actions">
                 <button type="button" className="management-button secondary" onClick={onClose} disabled={busy}>Cancel</button>
                 <button type="submit" className="management-button primary" disabled={busy}>
-                    {busy ? 'Registering...' : 'Register Team Member'}
+                    {busy ? 'Registering...' : 'Register Technician'}
                 </button>
             </div>
         </form>
@@ -306,6 +307,8 @@ function TeamMemberCreateForm({ team, busy, onClose, onSubmit }) {
 }
 
 export default function SupportTeamsPage() {
+    const { user } = useAuth();
+    const isSuperAdmin = user?.role === 'super_admin';
     const [organizations, setOrganizations] = useState([]);
     const [teams, setTeams] = useState([]);
     const [pagination, setPagination] = useState(null);
@@ -335,6 +338,7 @@ export default function SupportTeamsPage() {
     const pendingRef = useRef(false);
 
     useEffect(() => {
+        if (!isSuperAdmin) return undefined;
         const controller = new AbortController();
         organizationsApi.listOrganizations({ limit: 100, sortBy: 'name', sortOrder: 'asc' }, controller.signal)
             .then(response => {
@@ -344,7 +348,7 @@ export default function SupportTeamsPage() {
             })
             .catch(() => {});
         return () => controller.abort();
-    }, [refresh]);
+    }, [refresh, isSuperAdmin]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -428,7 +432,7 @@ export default function SupportTeamsPage() {
         try {
             await teamsApi.createTeam(payload);
             setDialog('');
-            setSuccess(`Support team "${payload.name}" and Team Lead created successfully.`);
+            setSuccess(`Support team "${payload.name}" and Service Desk Admin created successfully.`);
             setRefresh(v => v + 1);
         } finally {
             pendingRef.current = false;
@@ -491,7 +495,7 @@ export default function SupportTeamsPage() {
         try {
             await teamsApi.createTeamMember(selectedTeam.id, payload);
             setDialog('');
-            setSuccess(`Team Member "${payload.name}" added to ${selectedTeam.name}.`);
+            setSuccess(`Technician "${payload.name}" added to ${selectedTeam.name}.`);
             setRefresh(v => v + 1);
         } finally {
             pendingRef.current = false;
@@ -513,7 +517,7 @@ export default function SupportTeamsPage() {
         { key: 'organization_name', label: 'Organization' },
         {
             key: 'lead_name',
-            label: 'Designated Team Lead',
+            label: 'Designated Service Desk Admin',
             render: row => (
                 <>
                     {row.lead_name || '—'}
@@ -524,8 +528,11 @@ export default function SupportTeamsPage() {
         { key: 'status', label: 'Status', render: row => <StatusBadge status={row.status} /> },
         {
             key: 'member_count',
-            label: 'Members / Clients',
-            render: row => `${row.active_member_count ?? 0}/${row.member_count ?? 0} members · ${row.client_count ?? 0} clients`
+            label: 'Technicians / Clients',
+            render: row => {
+                const clients = Number(row.client_count ?? 0);
+                return `${row.active_member_count ?? 0}/${row.member_count ?? 0} active · ${clients} ${clients === 1 ? 'client' : 'clients'}`;
+            }
         },
         { key: 'open_ticket_count', label: 'Open tickets', render: row => row.open_ticket_count ?? 0 },
         {
@@ -535,9 +542,11 @@ export default function SupportTeamsPage() {
                 <div className="management-row-actions">
                     <button type="button" className="management-link-button" onClick={() => openDetails(row)}>View</button>
                     <button type="button" className="management-link-button" onClick={() => openEdit(row)}>Edit</button>
-                    <button type="button" className="management-link-button" onClick={() => openStatus(row)}>Status</button>
+                    {isSuperAdmin && (
+                        <button type="button" className="management-link-button" onClick={() => openStatus(row)}>Status</button>
+                    )}
                     {row.status === 'active' && (
-                        <button type="button" className="management-link-button" onClick={() => openAddMember(row)}>Add member</button>
+                        <button type="button" className="management-link-button" onClick={() => openAddMember(row)}>Add technician</button>
                     )}
                 </div>
             )
@@ -550,7 +559,11 @@ export default function SupportTeamsPage() {
                 <div>
                     <span className="management-eyebrow"><UsersRound size={15} /> Administration</span>
                     <h1>Support Teams</h1>
-                    <p>Create support teams, register one Team Lead per team, monitor team workload, and add Team Members.</p>
+                    <p>
+                        {isSuperAdmin
+                            ? 'Create support teams, register one Service Desk Admin per team, monitor team workload, and add Technicians.'
+                            : 'View your assigned support team, monitor workload, and register Technicians.'}
+                    </p>
                 </div>
                 <div className="management-heading-actions">
                     <button
@@ -561,22 +574,31 @@ export default function SupportTeamsPage() {
                     >
                         <RefreshCw size={16} /> Refresh
                     </button>
-                    <button
-                        type="button"
-                        className="management-button primary"
-                        onClick={() => {
-                            setSuccess('');
-                            setDialogError('');
-                            setDialog('create');
-                        }}
-                    >
-                        <Plus size={17} /> Create support team
-                    </button>
+                    {isSuperAdmin && (
+                        <button
+                            type="button"
+                            className="management-button primary"
+                            onClick={() => {
+                                setSuccess('');
+                                setDialogError('');
+                                setDialog('create');
+                            }}
+                        >
+                            <Plus size={17} /> Create support team
+                        </button>
+                    )}
                 </div>
             </div>
 
             {success && <p className="management-success" role="status">{success}</p>}
-            {loadError && <p className="management-error" role="alert">{loadError}</p>}
+            {loadError && (
+                <div className="management-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <span>{loadError}</span>
+                    <button type="button" className="management-button secondary" onClick={() => setRefresh(v => v + 1)}>
+                        Retry
+                    </button>
+                </div>
+            )}
 
             <section className="management-panel">
                 <div className="management-filters">
@@ -589,18 +611,20 @@ export default function SupportTeamsPage() {
                                 setSearch(event.target.value);
                                 setFilters(current => ({ ...current, page: 1 }));
                             }}
-                            placeholder="Search team name, organization or Team Lead"
+                            placeholder="Search team name, organization or Service Desk Admin"
                         />
                     </label>
-                    <label className="management-filter">
-                        <span>Organization</span>
-                        <select value={filters.organizationId} onChange={event => updateFilter('organizationId', event.target.value)}>
-                            <option value="">All organizations</option>
-                            {organizations.map(org => (
-                                <option key={org.id} value={org.id}>{org.name} ({org.code})</option>
-                            ))}
-                        </select>
-                    </label>
+                    {isSuperAdmin && (
+                        <label className="management-filter">
+                            <span>Organization</span>
+                            <select value={filters.organizationId} onChange={event => updateFilter('organizationId', event.target.value)}>
+                                <option value="">All organizations</option>
+                                {organizations.map(org => (
+                                    <option key={org.id} value={org.id}>{org.name} ({org.code})</option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
                     <label className="management-filter">
                         <span>Status</span>
                         <select value={filters.status} onChange={event => updateFilter('status', event.target.value)}>
@@ -723,7 +747,7 @@ export default function SupportTeamsPage() {
                 </form>
             </FormDialog>
 
-            <FormDialog open={dialog === 'member' && Boolean(selectedTeam)} title="Register Team Member" onClose={() => !busy && setDialog('')} busy={busy}>
+            <FormDialog open={dialog === 'member' && Boolean(selectedTeam)} title="Register Technician" onClose={() => !busy && setDialog('')} busy={busy}>
                 {selectedTeam && (
                     <TeamMemberCreateForm
                         team={selectedTeam}
@@ -736,7 +760,7 @@ export default function SupportTeamsPage() {
 
             <FormDialog open={dialog === 'details'} title={`Support team details — ${selectedTeam?.name || ''}`} onClose={() => setDialog('')}>
                 {detailLoading ? (
-                    <p className="management-inline-status" role="status">Loading team details...</p>
+                    <div className="niteops-skeleton niteops-skeleton-block" role="status" aria-label="Loading team details" />
                 ) : detailData?.error ? (
                     <p className="management-error" role="alert">{detailData.error}</p>
                 ) : detailData?.team ? (
@@ -744,13 +768,13 @@ export default function SupportTeamsPage() {
                         <dl className="management-detail-grid">
                             <dt>Team name</dt><dd>{detailData.team.name}</dd>
                             <dt>Organization</dt><dd>{detailData.team.organization_name}</dd>
-                            <dt>Designated Team Lead</dt><dd>{detailData.team.lead_name || '—'} ({detailData.team.lead_username || '—'})</dd>
+                            <dt>Designated Service Desk Admin</dt><dd>{detailData.team.lead_name || '—'} ({detailData.team.lead_username || '—'})</dd>
                             <dt>Status</dt><dd><StatusBadge status={detailData.team.status} /></dd>
                             <dt>Unassigned tickets</dt><dd>{detailData.team.unassigned_tickets ?? 0}</dd>
-                            <dt>Pending review</dt><dd>{detailData.team.pending_review_tickets ?? 0}</dd>
+                            <dt>Pending Approval</dt><dd>{detailData.team.pending_review_tickets ?? 0}</dd>
                         </dl>
 
-                        <h3 style={{ margin: '14px 0 8px', fontSize: '0.95rem', color: '#e2e8f0' }}>
+                        <h3 style={{ margin: '14px 0 8px', fontSize: '0.95rem', color: 'var(--niteops-text)' }}>
                             Team Membership & Workload
                         </h3>
                         <div className="live-table-scroll">

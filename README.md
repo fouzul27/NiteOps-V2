@@ -40,7 +40,7 @@
 - **SLA:** per-organization policies, a breach-monitoring worker, and reconciliation
 - **Attachments:** local or S3-compatible storage, optional ClamAV scanning, upload tracking and recovery
 - **Audit:** organization and license events are logged
-- **Web dashboard:** sign-in and forced password change, a live dashboard, and pages for tickets, users, organizations and licenses
+- **Web dashboard:** sign-in, production password-change enforcement, a live dashboard, and pages for tickets, users, organizations and licenses
 
 ## Roles
 
@@ -67,7 +67,7 @@ flowchart LR
         Workers["Workers: SLA monitor, license notices,<br/>attachment recovery, rate-limit cleanup"]
     end
 
-    API --> DB[("PostgreSQL<br/>migrations 001–019")]
+    API --> DB[("PostgreSQL<br/>migrations 001–023")]
     API --> Store[("Attachments<br/>local disk or S3")]
     API -. optional .-> AV["ClamAV"]
 
@@ -77,6 +77,51 @@ flowchart LR
 The database uses two roles. `niteops_migrator` owns the schema and runs migrations. `niteops_runtime` is a least-privilege role that the API connects as. The API refuses to start if migration credentials are present at runtime.
 
 ## Quick start
+
+### Local demo from a fresh clone
+
+The demo launcher creates an isolated PostgreSQL cluster, applies all 23 migrations, initializes realistic synthetic data, and starts the backend and frontend. It does not require a database backup.
+
+**Prerequisites:** Node.js 20+, npm, PowerShell 5.1+ on Windows, PostgreSQL 18 server binaries (default path: `C:\Program Files\PostgreSQL\18\bin`), .NET 8.0 SDK (`Microsoft.DotNet.SDK.8`, required only when building/testing the Windows monitoring agent), and Git.
+
+From `centralized-dashboard/backend`:
+
+```powershell
+cd centralized-dashboard/backend
+npm ci
+cd ..
+npm ci
+cd backend
+.\scripts\start-local-demo.ps1
+```
+
+The launcher uses ports `55440`, `5000`, and `3030` by default and refuses to target the standard `niteops_v2` database or port `5432`. Re-running it is safe:
+- Existing demo records and credentials are detected and reused without overwriting user passwords or existing database records.
+- If PostgreSQL `postmaster.pid` is present, the launcher verifies PID process identity, data directory, and configured port before stopping an active cluster or backing up a confirmed stale lock file to `postmaster.pid.stale-<timestamp>.bak` (active lock files are never deleted or renamed).
+- Generated credentials are stored outside the repository at `%LOCALAPPDATA%\NiteOps\demo-credentials.txt`.
+
+Primary demo accounts (`must_change_password=false`, while production password-change and MFA enforcement remain intact):
+
+| Role | Email |
+| --- | --- |
+| Super Admin | `demo.super@niteops.local` |
+| Team Lead A | `lead.alpha@niteops.local` |
+| Team Lead B | `lead.beta@niteops.local` |
+| Team Member | `member.alpha@niteops.local` |
+| Client | `client.alpha@niteops.local` |
+
+To initialize only an already migrated, explicitly enabled local demo database:
+
+```powershell
+$env:DEMO_ENV_ENABLED = "true"
+$env:DEMO_CREDENTIALS_FILE = "$env:LOCALAPPDATA\NiteOps\demo-credentials.txt"
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "55440"
+$env:DB_NAME = "niteops_demo_local"
+$env:DB_USER = "niteops_runtime"
+$env:DB_PASSWORD = "the-local-runtime-password"
+npm run demo:init
+```
 
 **You need:** Node.js 20+, PostgreSQL 14+ running locally, and Git.
 
@@ -162,21 +207,27 @@ npm run dev                   # dashboard → http://localhost:3030
 
 ## Running the tests
 
-**Backend.** Each test is its own npm script (`npm run test:<name>`; see [`package.json`](centralized-dashboard/backend/package.json)), and `npm test` runs all of them in turn, reports every failure at the end, and exits non-zero if any failed. They run against your local database and refuse to run anywhere else. They need:
+**Backend.** Each test is its own npm script (`npm run test:<name>`; see [`package.json`](centralized-dashboard/backend/package.json)). Integration suites strictly enforce test database isolation via `tests/helpers/test-db.js`: they require a local throwaway database (`NODE_ENV=test`, `DB_NAME=niteops_..._test_<32 hex>`) or verified GitHub Actions CI environment and explicitly refuse `demo`, `prod`, or standard development databases.
 
-- `NODE_ENV=development` and the local `niteops_v2` database, fully migrated
-- an active super admin with no pending password change (sign in once and change it, or on a throwaway database run `UPDATE users SET must_change_password = FALSE WHERE username = 'admin';`)
+Recommended isolated execution (provisions a temporary local PostgreSQL cluster on port `55445`, applies migrations `001`–`023`, creates throwaway `_test_<32 hex>` databases, runs all 61 suite checks + isolated client-permission, append-only audit, and support-team tests, then tears down cleanly):
 
 ```bash
-npm test                          # everything
+npm run verify:isolated              # full isolated backend regression suite
+npm run verify:isolated -- --repeat  # run main suite twice back-to-back for repeatability
+```
+
+Direct execution against an already prepared isolated test database (`NODE_ENV=test`, `DB_NAME=niteops_integration_test_<32 hex>`):
+
+```bash
+npm test                          # all 61 default scripts
 npm test -- --list                # show what would run
 npm test -- --only ticket         # only scripts whose name contains "ticket"
 npm run test:rbac                 # a single test
+npm run test:storage              # on Windows, run outside restricted sandbox (uses fs.link)
+npm run test:user:client-permissions  # requires niteops_client_permission_test_<32 hex>
 ```
 
-`test:user:client-permissions` is the one exception: it needs its own throwaway database, so `npm test` skips it and CI runs it in a separate step (see [`ci.yml`](.github/workflows/ci.yml) for the recipe).
-
-Two more checks run in the backend directory:
+Two more checks run in the backend directory (plus `npm run build` in `centralized-dashboard`):
 
 ```bash
 npm run lint         # ESLint; fails on any error or if warnings exceed the cap in package.json
@@ -185,7 +236,7 @@ npm run audit:prod   # fails on known high/critical vulnerabilities in productio
 
 The lint cap exists because `tests/` still has a backlog of unused imports and helpers, reported as warnings. Lower `--max-warnings` in `package.json` as you clean them up; it should never go up.
 
-**Agent** (Windows, .NET 8 SDK):
+**Agent** (Windows, requires .NET 8.0 SDK — install via `winget install Microsoft.DotNet.SDK.8`):
 
 ```powershell
 dotnet test NitechSpark.Monitoring.sln
@@ -227,7 +278,7 @@ Prometheus scrape config and alert rules are in [`deploy/prometheus`](deploy/pro
 ├── centralized-dashboard/        React + Vite web dashboard
 │   └── backend/                  Express API
 │       ├── src/                  routes, controllers, services, middleware, workers
-│       ├── database/migrations/  SQL migrations (001–019)
+│       ├── database/migrations/  SQL migrations (001–023)
 │       ├── tests/                integration and reliability tests
 │       └── docs/                 REST API, deployment, backup and handover guides
 ├── src/                          Windows agent source (.NET)

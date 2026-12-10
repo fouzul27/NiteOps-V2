@@ -356,7 +356,10 @@ export default function TicketAttachments({
             {downloadError && <p className="ticket-error" role="alert">{downloadError}</p>}
             {previewError && <p className="ticket-error" role="alert">{previewError}</p>}
             {loading ? (
-                <p className="ticket-inline-status" role="status">Loading attachments…</p>
+                <div className="niteops-skeleton-group" role="status" aria-label="Loading attachments" style={{ marginTop: '14px' }}>
+                    <span className="niteops-skeleton h-md w-70" />
+                    <span className="niteops-skeleton h-md w-50" />
+                </div>
             ) : attachments.length === 0 ? (
                 <p className="ticket-empty">No attachments are available.</p>
             ) : (

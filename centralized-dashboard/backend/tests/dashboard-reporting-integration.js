@@ -1,8 +1,11 @@
-import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 import pool from '../src/config/database.js';
+import {
+    assertTestCleanupAllowed,
+    verifyTestDatabaseConnection
+} from './helpers/test-db.js';
 
 import {
     createTicket
@@ -42,6 +45,7 @@ async function createFixture(label) {
     const db = await pool.connect();
 
     try {
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
 
         await db.query(`
@@ -158,6 +162,7 @@ async function cleanup(fixture) {
     const db = await pool.connect();
 
     try {
+        await assertTestCleanupAllowed(db);
         await db.query('BEGIN');
 
         const identity = await db.query(`
@@ -253,63 +258,11 @@ let baselineVerified = false;
 
 try {
 
-    const isolatedTestDbPattern = /^niteops_(?:[a-z0-9_]+_)?test_[0-9a-f]{32}$/;
-    const isDevDb = process.env.NODE_ENV === 'development' && process.env.DB_NAME === 'niteops_v2';
-    const isTestDb = process.env.NODE_ENV === 'test' && isolatedTestDbPattern.test(process.env.DB_NAME || '');
-    if (
-        (!isDevDb && !isTestDb) ||
-        !['localhost', '127.0.0.1', '::1']
-            .includes(process.env.DB_HOST)
-    ) {
-        throw new Error('Local development or isolated test DB only');
-    }
-
-    const identity = (await pool.query(`
-        SELECT
-            current_database() AS database,
-            current_user AS username,
-            host(inet_server_addr()) AS address,
-            (SELECT COUNT(*)::integer
-             FROM tickets) AS tickets,
-            (SELECT COUNT(*)::integer
-             FROM schema_migrations) AS migrations
-    `)).rows[0];
-
-    assert.equal(identity.database, process.env.DB_NAME);
-    assert.equal(identity.username, 'niteops_runtime');
-
-    const localAddress =
-        ['127.0.0.1', '::1'].includes(identity.address);
-
-    const expectedCiAddress =
-        process.env.NITEOPS_CI_POSTGRES_ADDRESS;
-
-    const verifiedCiAddress =
-        process.env.GITHUB_ACTIONS === 'true' &&
-        process.env.CI === 'true' &&
-        (isDevDb || isTestDb) &&
-        process.env.DB_HOST === 'localhost' &&
-        identity.database === process.env.DB_NAME &&
-        identity.username === 'niteops_runtime' &&
-        typeof expectedCiAddress === 'string' &&
-        expectedCiAddress.length > 0 &&
-        identity.address === expectedCiAddress;
-
-    assert.ok(
-        localAddress || verifiedCiAddress,
-        'Database server address failed safety verification'
-    );
-
-    assert.equal(identity.tickets, 0);
-    assert.equal(
-        identity.migrations,
-        fs.readdirSync(new URL('../database/migrations/', import.meta.url))
-            .filter((name) => name.endsWith('.sql')).length
-    );
+    await verifyTestDatabaseConnection(pool, { requireZeroTickets: true });
 
     baselineVerified = true;
 
-    pass('Development database verified');
+    pass('Isolated test database verified');
 
     const actor = await pool.query(`
         SELECT id FROM users
