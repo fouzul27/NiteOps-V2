@@ -1,0 +1,124 @@
+/* Notifications and SLA policy screens.
+   Shares the --management-* variables defined on .management-page. */
+
+.notification-list {
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 10px;
+}
+
+.notification-item {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 14px;
+    padding: 14px 16px;
+    background: #0a1525;
+    border: 1px solid var(--management-border);
+    border-radius: 10px;
+}
+
+.notification-item.unread {
+    border-color: rgb(0 214 208 / 35%);
+    background: rgb(0 214 208 / 4%);
+}
+
+.notification-marker {
+    width: 9px;
+    height: 9px;
+    margin-top: 7px;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid var(--management-border);
+}
+
+.notification-item.unread .notification-marker {
+    background: var(--management-cyan);
+    border-color: var(--management-cyan);
+    box-shadow: 0 0 8px rgb(0 214 208 / 55%);
+}
+
+.notification-body {
+    min-width: 0;
+}
+
+.notification-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 6px;
+    color: var(--management-muted);
+    font-size: 12px;
+}
+
+.notification-body h3 {
+    margin: 0 0 4px;
+    font-size: 15px;
+}
+
+.notification-body p {
+    margin: 0;
+    color: var(--management-muted);
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.notification-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+@media (max-width: 620px) {
+    .notification-item {
+        grid-template-columns: 10px minmax(0, 1fr);
+    }
+
+    .notification-actions {
+        grid-column: 2;
+        justify-content: flex-start;
+    }
+}
+
+/* SLA policies */
+
+/* Six short columns: no need for the shared 860px table minimum, which
+   would push the Edit action off-screen on narrower windows. */
+.sla-table .management-table {
+    min-width: 600px;
+}
+
+.sla-priority-cell {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sla-duration {
+    display: block;
+    color: var(--management-muted);
+    font-size: 11px;
+}
+
+.sla-notice {
+    margin: 0;
+    padding: 11px 14px;
+    color: #fcd34d;
+    background: rgb(245 158 11 / 10%);
+    border: 1px solid rgb(245 158 11 / 28%);
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.sla-flags {
+    display: grid;
+    gap: 2px;
+}

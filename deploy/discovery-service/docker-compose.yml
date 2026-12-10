@@ -1,0 +1,16 @@
+services:
+  discovery-hub:
+    image: python:3.12-alpine
+    container_name: partum-discovery-hub
+    restart: always
+    ports:
+      - "8088:8088"
+    volumes:
+      - ./discovery_hub.py:/app/discovery_hub.py:ro
+      - ./data:/app/data
+    working_dir: /app
+    environment:
+      - DISCOVERY_PORT=8088
+      - TARGETS_FILE=/app/data/targets_db.json
+      - OFFLINE_THRESHOLD_SECONDS=300
+    command: ["python", "-u", "discovery_hub.py"]

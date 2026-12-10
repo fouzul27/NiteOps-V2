@@ -1,0 +1,321 @@
+/* =========================================
+   NITEOPS SERVICE DESK
+   ========================================= */
+
+.service-desk {
+  padding: 24px;
+  color: #f1f5f9;
+  --sd-accent: #00d6d0;
+  --sd-panel: #14243a;
+  --sd-border: #24364d;
+  --sd-muted: #94a3b8;
+}
+
+/* Header */
+
+.sd-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.sd-header svg {
+  color: var(--sd-accent);
+  flex-shrink: 0;
+}
+
+.sd-header h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.sd-header p {
+  margin: 6px 0 0;
+  color: var(--sd-muted);
+  font-size: 14px;
+}
+
+/* Dashboard cards */
+
+.sd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+}
+
+.sd-card {
+  box-sizing: border-box;
+  background: var(--sd-panel);
+  border: 1px solid var(--sd-border);
+  border-radius: 12px;
+  padding: 24px;
+  min-height: 150px;
+  color: #f1f5f9;
+  font-family: inherit;
+  text-align: left;
+  transition: all 0.2s ease;
+}
+
+.sd-card svg {
+  color: var(--sd-accent);
+  margin-bottom: 12px;
+}
+
+.sd-card h3 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.sd-card p {
+  margin: 0;
+  color: var(--sd-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.sd-clickable {
+  width: 100%;
+  cursor: pointer;
+}
+
+.sd-clickable:hover {
+  background: #192e43;
+  border-color: var(--sd-accent);
+  transform: translateY(-2px);
+}
+
+/* Ticket form container */
+
+.sd-form-panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 950px;
+  padding: 28px;
+  background: var(--sd-panel);
+  border: 1px solid var(--sd-border);
+  border-radius: 14px;
+}
+
+.sd-form-panel h2 {
+  margin: 22px 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.sd-form-panel > p {
+  color: var(--sd-muted);
+  font-size: 14px;
+  margin: 0 0 28px;
+}
+
+/* Back button */
+
+.sd-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: rgba(0, 214, 208, 0.08);
+  border: 1px solid rgba(0, 214, 208, 0.25);
+  border-radius: 7px;
+  color: var(--sd-accent);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sd-back-btn:hover {
+  background: rgba(0, 214, 208, 0.15);
+}
+
+/* Form layout */
+
+.sd-form-panel form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+
+.sd-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sd-form-group:first-child,
+.sd-form-group:nth-child(4),
+.sd-form-group:nth-child(5) {
+  grid-column: 1 / -1;
+}
+
+.sd-form-group label {
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Input fields */
+
+.sd-form-group input,
+.sd-form-group select,
+.sd-form-group textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 15px;
+  background: #0b1423;
+  border: 1px solid var(--sd-border);
+  border-radius: 8px;
+  color: #f1f5f9;
+  font-family: inherit;
+  font-size: 14px;
+  color-scheme: dark;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.sd-form-group input::placeholder,
+.sd-form-group textarea::placeholder {
+  color: #64748b;
+}
+
+.sd-form-group input:focus,
+.sd-form-group select:focus,
+.sd-form-group textarea:focus {
+  border-color: var(--sd-accent);
+  box-shadow: 0 0 0 3px rgba(0, 214, 208, 0.1);
+}
+
+.sd-form-group textarea {
+  min-height: 130px;
+  resize: vertical;
+}
+
+.sd-form-group select {
+  cursor: pointer;
+}
+
+.sd-form-group small {
+  color: var(--sd-muted);
+  font-size: 12px;
+}
+
+/* Attachment field */
+
+.sd-form-group input[type="file"] {
+  padding: 16px;
+  border-style: dashed;
+}
+
+.sd-form-group input[type="file"]::file-selector-button {
+  padding: 8px 12px;
+  margin-right: 12px;
+  background: #24364d;
+  border: none;
+  border-radius: 5px;
+  color: #cbd5e1;
+}
+
+/* Form buttons */
+
+.sd-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--sd-border);
+}
+
+.sd-cancel-btn,
+.sd-submit-btn {
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sd-cancel-btn {
+  background: transparent;
+  border: 1px solid var(--sd-border);
+  color: #cbd5e1;
+}
+
+.sd-cancel-btn:hover {
+  background: #24364d;
+}
+
+.sd-submit-btn {
+  background: var(--sd-accent);
+  border: 1px solid transparent;
+  color: #080f1c;
+}
+
+.sd-submit-btn:disabled,
+.sd-form-group input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Integration notice */
+
+.sd-notice {
+  margin-top: 24px;
+  padding: 16px;
+  background: #0b1423;
+  border: 1px dashed var(--sd-border);
+  border-radius: 8px;
+  color: var(--sd-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* Keyboard accessibility */
+
+.sd-clickable:focus-visible,
+.sd-back-btn:focus-visible,
+.sd-cancel-btn:focus-visible,
+.sd-submit-btn:focus-visible {
+  outline: 2px solid var(--sd-accent);
+  outline-offset: 3px;
+}
+
+/* Responsive layout */
+
+@media (max-width: 700px) {
+  .service-desk {
+    padding: 12px;
+  }
+
+  .sd-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sd-form-panel {
+    padding: 18px;
+  }
+
+  .sd-form-panel form {
+    grid-template-columns: 1fr;
+  }
+
+  .sd-form-group {
+    grid-column: 1 / -1;
+  }
+
+  .sd-form-actions {
+    flex-wrap: wrap;
+  }
+}
+/* Full-width Service Desk panels */
+.service-desk .sd-form-panel {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}

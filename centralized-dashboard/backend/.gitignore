@@ -1,0 +1,18 @@
+﻿node_modules/
+.env
+.env.*
+!.env.example
+logs/
+uploads/
+coverage/
+
+# Output of tests/ci-live/* (results, server logs, fixtures)
+ci-live-results/
+
+# Local privileged database credentials
+.env.migration
+
+
+# NiteOps V2 safe environment templates
+!.env.production.example
+!.env.migration.example

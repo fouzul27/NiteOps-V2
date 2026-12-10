@@ -1,0 +1,17 @@
+[Unit]
+Description=Partum Solutions Prometheus HTTP Discovery Hub
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/discovery-hub
+ExecStart=/usr/bin/python3 /opt/discovery-hub/discovery_hub.py
+Restart=always
+RestartSec=5
+Environment=DISCOVERY_PORT=8088
+Environment=TARGETS_FILE=/opt/discovery-hub/targets_db.json
+Environment=OFFLINE_THRESHOLD_SECONDS=300
+
+[Install]
+WantedBy=multi-user.target

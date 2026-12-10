@@ -1,0 +1,36 @@
+# Prometheus Scrape Configuration for Partum Solutions Windows Monitoring Agent
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+rule_files:
+  - "/etc/prometheus/alerts.yml"
+
+scrape_configs:
+  # 1. Dynamic HTTP Service Discovery (Connected to Partum Discovery Hub)
+  - job_name: "partum_windows_laptop"
+    metrics_path: "/metrics"
+    scheme: "http"
+    scrape_interval: 10s
+    scrape_timeout: 5s
+    honor_labels: true  # Preserves the host name provided by the Windows Agent without renaming to exported_host
+
+    http_sd_configs:
+      - url: "http://192.168.1.101:8088/api/targets"
+        refresh_interval: 15s
+
+  # 2. Static Scrape Fallback (if Discovery Hub is not in use)
+  - job_name: "partum_windows_agents_static"
+    metrics_path: "/metrics"
+    scheme: "http"
+    scrape_interval: 10s
+    scrape_timeout: 5s
+    honor_labels: true
+
+    static_configs:
+      - targets:
+          - "192.168.1.165:9182"
+        labels:
+          host: "DESKTOP-192-168-1-165"
+          environment: "production"
+          job: "partum_windows_laptop"

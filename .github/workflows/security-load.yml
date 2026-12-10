@@ -1,0 +1,172 @@
+name: Security and load checks
+
+# Two jobs:
+#
+#   route-guard  Needs no database. Fails if any API route is reachable without
+#                authentication or the password-change gate, or if a role gate
+#                admits an unknown role. Always a hard failure.
+#
+#   live         Starts the real server against a PostgreSQL 16 service and runs
+#                (1) tests/ci-live/adversarial.js: authentication, session
+#                revocation, CSRF, tenant and role isolation, input hardening,
+#                rate limits, upload and download abuse; and (2)
+#                tests/ci-live/load.js: a bounded login storm plus steady mixed
+#                load with latency, error-rate, event-loop-stall and database
+#                write measurements (smoke profile on pull requests, standard
+#                weekly, your choice on manual runs). The load numbers come from
+#                a shared, small runner: compare runs, do not read them as capacity.
+#
+#                On pull requests it reports but never fails the PR
+#                (continue-on-error): the suite is new, and its expectations come
+#                from reading the code, so a red result may be a wrong
+#                expectation. Read the job summary. Once a few runs are green,
+#                delete the continue-on-error line to make it a gate.
+#
+# Results appear in the run's job summary and in the "ci-live-results" artifact.
+# See docs/security-and-scalability-assessment.md (Section 8) for what each
+# check proves and what it does not.
+#
+# Run it by hand: Actions > Security and load checks > Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Load profile: smoke (60 users, 30 s) or standard (300 users, 120 s)"
+        type: choice
+        options: [smoke, standard]
+        default: smoke
+      enforce:
+        description: Fail the run when a load threshold is breached (otherwise report only)
+        type: boolean
+        default: false
+  schedule:
+    - cron: "23 3 * * 1"   # Mondays 03:23 UTC
+  pull_request:
+    paths:
+      - centralized-dashboard/backend/src/**
+      - centralized-dashboard/backend/tests/route-authentication-guard.js
+      - centralized-dashboard/backend/tests/ci-live/**
+      - .github/workflows/security-load.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-load-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  route-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: centralized-dashboard/backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: centralized-dashboard/backend/package-lock.json
+      - run: npm ci
+      - name: Route authentication guard
+        run: node tests/route-authentication-guard.js
+
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: ${{ github.event_name == 'pull_request' }}   # see header; remove to make it a gate
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: niteops_migrator
+          POSTGRES_PASSWORD: ci_migrator_password
+          POSTGRES_DB: niteops_v2
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NODE_ENV: development          # the server and fixtures refuse to run otherwise
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: niteops_v2
+      DB_USER: niteops_runtime
+      DB_PASSWORD: ci_runtime_password
+      DB_SSL: "false"
+      JWT_SECRET: ci-only-jwt-secret-must-be-at-least-64-bytes-long-0123456789abcdef
+      FRONTEND_ORIGIN: http://localhost:3030
+    defaults:
+      run:
+        working-directory: centralized-dashboard/backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: centralized-dashboard/backend/package-lock.json
+      - run: npm ci
+
+      - name: Generate the fixture account password
+        # Shared by every fixture account in this throwaway database. It is
+        # generated for each run, so no credential is stored in the repository.
+        run: |
+          PASSWORD="Cl-$(openssl rand -hex 16)"
+          echo "::add-mask::$PASSWORD"
+          echo "CI_LIVE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Create runtime role
+        env:
+          PGPASSWORD: ci_migrator_password
+        run: psql -h localhost -U niteops_migrator -d niteops_v2 -c "CREATE ROLE niteops_runtime LOGIN PASSWORD 'ci_runtime_password';"
+
+      - name: Migrate
+        run: npm run db:migrate
+        env:
+          DB_MIGRATION_MODE: "true"
+          DB_MIGRATION_USER: niteops_migrator
+          DB_MIGRATION_PASSWORD: ci_migrator_password
+
+      - name: Seed fixtures (named cast plus 50,000 users for load)
+        env:
+          DB_STATEMENT_TIMEOUT_MS: "120000"   # the bulk insert exceeds the 10 s default
+        run: node tests/ci-live/seed.js
+
+      - name: Adversarial checks
+        run: node tests/ci-live/adversarial.js
+
+      - name: Load run
+        if: ${{ !cancelled() }}
+        env:
+          CI_LIVE_PROFILE: ${{ inputs.profile || (github.event_name == 'schedule' && 'standard') || 'smoke' }}
+          CI_LIVE_ENFORCE: ${{ inputs.enforce && 'true' || 'false' }}
+        run: node tests/ci-live/load.js
+
+      - name: Database footprint
+        if: ${{ !cancelled() }}
+        env:
+          PGPASSWORD: ci_migrator_password
+        run: |
+          {
+            echo "### Database footprint after the run"
+            echo
+            echo '```'
+            psql -h localhost -U niteops_migrator -d niteops_v2 -c "
+              SELECT relname AS table, n_live_tup AS live_rows, n_dead_tup AS dead_rows,
+                     pg_size_pretty(pg_total_relation_size(relid)) AS total_size
+              FROM pg_stat_user_tables
+              ORDER BY pg_total_relation_size(relid) DESC
+              LIMIT 8;"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-live-results
+          path: centralized-dashboard/backend/ci-live-results/
+          retention-days: 14

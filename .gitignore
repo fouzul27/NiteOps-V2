@@ -1,0 +1,51 @@
+# --- Secrets (never commit) -----------------------------------------
+.env
+.env.migration
+*.pem
+!tools/licensing/vendor_public_key.pem
+*.lic
+
+# --- .NET / Visual Studio -------------------------------------------
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+build/
+bld/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# --- Node.js ---------------------------------------------------------
+node_modules/
+dist/
+
+# --- Python ----------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --- Build outputs and installers (attach to GitHub Releases instead) -
+deploy/publish/
+deploy/standalone-installer/*
+!deploy/standalone-installer/install.bat
+!deploy/standalone-installer/install.ps1
+!deploy/standalone-installer/uninstall.bat
+!deploy/standalone-installer/README.md
+*.zip
+
+# --- Generated at runtime --------------------------------------------
+deploy/reporting/reports/
+reports/
+*.log
+*.tmp
+*.flag
+scratch/
+
+# --- Editors ---------------------------------------------------------
+.vscode/
+.history/

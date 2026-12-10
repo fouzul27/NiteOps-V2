@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{BFEAEC0D-2F48-414E-9F9B-3EA29B46094B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NitechSpark.MonitoringAgent", "src\NitechSpark.MonitoringAgent\NitechSpark.MonitoringAgent.csproj", "{0B099157-1415-43DD-A935-35F51AF2C9A0}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{4D8B93FF-52E6-4294-99C9-EBF1AA2293C1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NitechSpark.MonitoringAgent.Tests", "tests\NitechSpark.MonitoringAgent.Tests\NitechSpark.MonitoringAgent.Tests.csproj", "{B54BEE0D-82D4-4F17-915A-3B82AB624F40}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{0B099157-1415-43DD-A935-35F51AF2C9A0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0B099157-1415-43DD-A935-35F51AF2C9A0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0B099157-1415-43DD-A935-35F51AF2C9A0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0B099157-1415-43DD-A935-35F51AF2C9A0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B54BEE0D-82D4-4F17-915A-3B82AB624F40}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B54BEE0D-82D4-4F17-915A-3B82AB624F40}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B54BEE0D-82D4-4F17-915A-3B82AB624F40}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B54BEE0D-82D4-4F17-915A-3B82AB624F40}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{0B099157-1415-43DD-A935-35F51AF2C9A0} = {BFEAEC0D-2F48-414E-9F9B-3EA29B46094B}
+		{B54BEE0D-82D4-4F17-915A-3B82AB624F40} = {4D8B93FF-52E6-4294-99C9-EBF1AA2293C1}
+	EndGlobalSection
+EndGlobal

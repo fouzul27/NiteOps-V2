@@ -1,0 +1,57 @@
+groups:
+  - name: PartumSolutions_EndpointMonitoring_Alerts
+    rules:
+      # 1. Primary Alert: Confirmed Remote Session Active and Endpoint Idle Exceeds Threshold
+      - alert: UltraViewerActiveSessionIdleExceeded
+        expr: nitechspark_ultraviewer_session_active == 1 and nitechspark_endpoint_idle_seconds > 300
+        for: 2m
+        labels:
+          severity: warning
+          component: endpoint_session_monitor
+        annotations:
+          summary: "Confirmed UltraViewer session active with user idle on {{ $labels.host }}"
+          description: "An active UltraViewer session has been detected on endpoint '{{ $labels.host }}' while the user has been idle for {{ $value | humanizeDuration }}. Verify whether this is an authorized, unattended operation or an abandoned remote session."
+
+      # 2. Informational Alert: UltraViewer Open without Active Session
+      - alert: UltraViewerProcessOpenNoActiveSession
+        expr: nitechspark_ultraviewer_process_running == 1 and nitechspark_ultraviewer_session_active == 0
+        for: 15m
+        labels:
+          severity: info
+          component: application_lifecycle
+        annotations:
+          summary: "UltraViewer application open with no active remote session on {{ $labels.host }}"
+          description: "UltraViewer process has been running for 15+ minutes on '{{ $labels.host }}' without an active remote session."
+
+      # 3. Agent Health: Agent Service Down or Telemetry Freshness Stale
+      - alert: MonitoringAgentDownOrStale
+        expr: (abs(time() - nitechspark_monitor_last_success_timestamp_seconds) > 60) or (nitechspark_monitor_agent_up == 0) or (absent(nitechspark_monitor_agent_up))
+        for: 1m
+        labels:
+          severity: critical
+          component: agent_health
+        annotations:
+          summary: "Partum Monitoring Agent telemetry stale or down on {{ $labels.host }}"
+          description: "The monitoring agent on endpoint '{{ $labels.host }}' has stopped updating telemetry for over 60 seconds. Endpoint availability may be impaired."
+
+      # 4. Unknown State: Session Detection Inconclusive or Telemetry Source Invalid
+      - alert: UltraViewerSessionStateUnknown
+        expr: nitechspark_ultraviewer_session_active == 2 or nitechspark_session_detection_status{status!="valid"} == 1
+        for: 3m
+        labels:
+          severity: warning
+          component: detection_engine
+        annotations:
+          summary: "UltraViewer session detection state unknown on {{ $labels.host }}"
+          description: "The monitoring agent on '{{ $labels.host }}' cannot conclusively determine the remote session state due to permission restrictions or unsupported telemetry structures. False idle alerts are suppressed."
+
+      # 5. Extended Session Duration Warning
+      - alert: UltraViewerSessionDurationExceeded
+        expr: nitechspark_ultraviewer_session_active == 1 and nitechspark_ultraviewer_session_duration_seconds > 14400
+        for: 5m
+        labels:
+          severity: warning
+          component: session_policy
+        annotations:
+          summary: "UltraViewer session active for over 4 hours on {{ $labels.host }}"
+          description: "A remote access session on '{{ $labels.host }}' has been continuously active for more than 4 hours ({{ $value | humanizeDuration }})."

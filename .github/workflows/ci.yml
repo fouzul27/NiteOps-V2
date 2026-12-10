@@ -1,0 +1,161 @@
+name: CI
+
+on:
+  push:
+    branches: [niteops-v2, main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: niteops_migrator
+          POSTGRES_PASSWORD: ci_migrator_password
+          POSTGRES_DB: niteops_v2
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NODE_ENV: development          # integration tests refuse to run otherwise
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: niteops_v2
+      DB_USER: niteops_runtime
+      DB_PASSWORD: ci_runtime_password
+      DB_SSL: "false"
+      JWT_SECRET: ci-only-jwt-secret-must-be-at-least-64-bytes-long-0123456789abcdef
+      FRONTEND_ORIGIN: http://localhost:3030
+    defaults:
+      run:
+        working-directory: centralized-dashboard/backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: centralized-dashboard/backend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Create runtime role
+        env:
+          PGPASSWORD: ci_migrator_password
+        run: psql -h localhost -U niteops_migrator -d niteops_v2 -c "CREATE ROLE niteops_runtime LOGIN PASSWORD 'ci_runtime_password';"
+      - name: Migrate
+        run: npm run db:migrate
+        env:
+          DB_MIGRATION_MODE: "true"
+          DB_MIGRATION_USER: niteops_migrator
+          DB_MIGRATION_PASSWORD: ci_migrator_password
+      - name: Seed super admin
+        env:
+          BOOTSTRAP_ADMIN_NAME: CI Admin
+          BOOTSTRAP_ADMIN_USERNAME: ciadmin
+          BOOTSTRAP_ADMIN_EMAIL: ci@example.com
+          BOOTSTRAP_ADMIN_PASSWORD: Ci-Admin-Passw0rd!2026
+          PGPASSWORD: ci_migrator_password
+        run: |
+          npm run admin:init
+          psql -h localhost -U niteops_migrator -d niteops_v2 -c "UPDATE users SET must_change_password = FALSE WHERE username = 'ciadmin';"
+      - name: Run all backend tests
+        env:
+          NITEOPS_CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          test -n "$NITEOPS_CI_POSTGRES_CONTAINER" || exit 1
+
+          NITEOPS_CI_POSTGRES_ADDRESS=$(docker inspect "$NITEOPS_CI_POSTGRES_CONTAINER" | node -e '
+            const fs = require("node:fs");
+            const net = require("node:net");
+            const containers = JSON.parse(fs.readFileSync(0, "utf8"));
+            if (containers.length !== 1) process.exit(1);
+            const networks = containers[0].NetworkSettings.Networks;
+            const addresses = Object.values(networks)
+              .map(network => network.IPAddress)
+              .filter(Boolean);
+            if (addresses.length !== 1 || !net.isIP(addresses[0])) {
+              process.exit(1);
+            }
+            process.stdout.write(addresses[0]);
+          ') || exit 1
+
+          test -n "$NITEOPS_CI_POSTGRES_ADDRESS" || exit 1
+          export NITEOPS_CI_POSTGRES_ADDRESS
+
+          echo "CI PostgreSQL container address verified"
+
+          # `npm test` runs every test:* script and reports all failures at the
+          # end (scripts/run-tests.js). It skips test:user:client-permissions,
+          # which needs its own throwaway database and runs in the next step.
+          npm test
+      - name: Run isolated client-permission test
+        if: ${{ !cancelled() }}
+        env:
+          PGPASSWORD: ci_migrator_password
+        run: |
+          # The test refuses to run anywhere except a dedicated, randomly named
+          # database (niteops_client_permission_test_<32 hex>) with NODE_ENV=test.
+          # Create one, migrate it, and run the test against it.
+          db="niteops_client_permission_test_$(node -p "require('node:crypto').randomBytes(16).toString('hex')")"
+          echo "Isolated test database: $db"
+          psql -h localhost -U niteops_migrator -d niteops_v2 -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE \"$db\" OWNER niteops_migrator;" \
+            -c "GRANT CONNECT ON DATABASE \"$db\" TO niteops_runtime;"
+          DB_NAME="$db" DB_MIGRATION_MODE=true DB_MIGRATION_USER=niteops_migrator DB_MIGRATION_PASSWORD=ci_migrator_password npm run db:migrate
+          NODE_ENV=test DB_NAME="$db" npm run test:user:client-permissions
+      - name: Verify the append-only audit script
+        if: ${{ !cancelled() }}
+        env:
+          PGPASSWORD: ci_migrator_password
+        run: |
+          # Applies database/hardening/append-only-audit.sql inside a
+          # transaction that is rolled back, on its own throwaway database.
+          db="niteops_audit_test_$(node -p "require('node:crypto').randomBytes(16).toString('hex')")"
+          psql -h localhost -U niteops_migrator -d niteops_v2 -v ON_ERROR_STOP=1             -c "CREATE DATABASE \"$db\" OWNER niteops_migrator;"             -c "GRANT CONNECT ON DATABASE \"$db\" TO niteops_runtime;"
+          DB_NAME="$db" DB_MIGRATION_MODE=true DB_MIGRATION_USER=niteops_migrator DB_MIGRATION_PASSWORD=ci_migrator_password npm run db:migrate
+          DB_HOST=localhost DB_NAME="$db" AUDIT_TEST_OWNER_USER=niteops_migrator AUDIT_TEST_OWNER_PASSWORD=ci_migrator_password node tests/append-only-audit-integration.js
+
+  # Fails on known high/critical vulnerabilities in the backend's production
+  # dependencies. Kept as its own job: a newly published advisory should show
+  # up as a clear red check without blocking the test run. Reads package-lock.json
+  # only, so no install is needed.
+  audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: centralized-dashboard/backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Audit production dependencies
+        run: npm run audit:prod
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: centralized-dashboard
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: centralized-dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  agent:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build NitechSpark.Monitoring.sln -c Release
+      - run: dotnet test tests/NitechSpark.MonitoringAgent.Tests -c Release --no-build

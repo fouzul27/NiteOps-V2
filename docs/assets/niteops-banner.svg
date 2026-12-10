@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="NiteOps: multi-tenant IT service desk with SLA tracking and a Windows endpoint agent">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#1A2140" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0A0D18" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="#0A0D18" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#0A0D18" stop-opacity="0.9"/>
+    </linearGradient>
+    <clipPath id="wipe">
+      <rect x="0" y="0" width="0" height="300">
+        <animate attributeName="width" from="0" to="1200" dur="1.2s" begin="0.1s" fill="freeze"/>
+      </rect>
+    </clipPath>
+    <clipPath id="frame"><rect width="1200" height="300" rx="18"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="300" fill="#0A0D18"/>
+    <rect width="1200" height="300" fill="url(#grid)"/>
+    <rect width="1200" height="300" fill="url(#fade)" transform="rotate(180 600 150)"/>
+
+    <!-- Title -->
+    <g clip-path="url(#wipe)">
+      <text x="72" y="112" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="86" fill="#F4F6FB">Nite<tspan fill="#4FD1B5">Ops</tspan></text>
+    </g>
+    <text x="76" y="158" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="25" fill="#AEB8D6" opacity="0">
+      IT service desk · SLA tracking · endpoint agent
+      <animate attributeName="opacity" from="0" to="1" dur="0.8s" begin="0.9s" fill="freeze"/>
+    </text>
+
+    <!-- SLA ring (decorative countdown, loops with the ticket) -->
+    <g transform="translate(1092 96)" opacity="0">
+      <animate attributeName="opacity" from="0" to="1" dur="0.8s" begin="1.2s" fill="freeze"/>
+      <circle r="44" fill="#121830" stroke="#232C52" stroke-width="8"/>
+      <circle r="44" fill="none" stroke="#F5C26B" stroke-width="8" stroke-linecap="round"
+              stroke-dasharray="276.5 276.5" transform="rotate(-90)">
+        <animate attributeName="stroke-dashoffset" values="0;276.5;276.5" keyTimes="0;0.8;1" dur="8s" repeatCount="indefinite"/>
+        <animate attributeName="stroke" values="#4FD1B5;#F5C26B;#F2677A;#F2677A" keyTimes="0;0.45;0.78;1" dur="8s" repeatCount="indefinite"/>
+      </circle>
+      <text y="9" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="24" font-weight="bold" fill="#F4F6FB">SLA</text>
+    </g>
+
+    <!-- Ticket lifecycle pipeline -->
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="21" text-anchor="middle">
+      <line x1="120" y1="222" x2="1080" y2="222" stroke="#232C52" stroke-width="6" stroke-linecap="round"/>
+      <line x1="120" y1="222" x2="1080" y2="222" stroke="#4FD1B5" stroke-width="6" stroke-linecap="round" stroke-dasharray="960 960">
+        <animate attributeName="stroke-dashoffset" values="960;960;720;720;480;480;240;240;0;0"
+                 keyTimes="0;0.08;0.2;0.28;0.4;0.48;0.6;0.68;0.8;1" dur="8s" repeatCount="indefinite"/>
+      </line>
+
+      <!-- stages: pulse rings timed to the ticket's arrival -->
+      <g>
+        <circle cx="120" cy="222" r="14" fill="none" stroke="#7FB2FF" stroke-width="3" opacity="0">
+          <animate attributeName="opacity" values="0.9;0;0;0.9" keyTimes="0;0.12;0.99;1" dur="8s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="14;30;30;14" keyTimes="0;0.12;0.99;1" dur="8s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="120" cy="222" r="13" fill="#121830" stroke="#7FB2FF" stroke-width="4"/>
+        <text x="120" y="272" fill="#7FB2FF">new</text>
+      </g>
+      <g>
+        <circle cx="360" cy="222" r="14" fill="none" stroke="#9B8CFF" stroke-width="3" opacity="0">
+          <animate attributeName="opacity" values="0;0;0.9;0;0" keyTimes="0;0.2;0.2001;0.32;1" dur="8s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="14;14;30;30" keyTimes="0;0.2;0.32;1" dur="8s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="360" cy="222" r="13" fill="#121830" stroke="#9B8CFF" stroke-width="4"/>
+        <text x="360" y="272" fill="#9B8CFF">assigned</text>
+      </g>
+      <g>
+        <circle cx="600" cy="222" r="14" fill="none" stroke="#F5C26B" stroke-width="3" opacity="0">
+          <animate attributeName="opacity" values="0;0;0.9;0;0" keyTimes="0;0.4;0.4001;0.52;1" dur="8s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="14;14;30;30" keyTimes="0;0.4;0.52;1" dur="8s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="600" cy="222" r="13" fill="#121830" stroke="#F5C26B" stroke-width="4"/>
+        <text x="600" y="272" fill="#F5C26B">in progress</text>
+      </g>
+      <g>
+        <circle cx="840" cy="222" r="14" fill="none" stroke="#4FD1B5" stroke-width="3" opacity="0">
+          <animate attributeName="opacity" values="0;0;0.9;0;0" keyTimes="0;0.6;0.6001;0.72;1" dur="8s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="14;14;30;30" keyTimes="0;0.6;0.72;1" dur="8s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="840" cy="222" r="13" fill="#121830" stroke="#4FD1B5" stroke-width="4"/>
+        <text x="840" y="272" fill="#4FD1B5">resolved</text>
+      </g>
+      <g>
+        <circle cx="1080" cy="222" r="14" fill="none" stroke="#4FD1B5" stroke-width="3" opacity="0">
+          <animate attributeName="opacity" values="0;0;0.9;0;0" keyTimes="0;0.8;0.8001;0.92;1" dur="8s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="14;14;30;30" keyTimes="0;0.8;0.92;1" dur="8s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="1080" cy="222" r="13" fill="#121830" stroke="#AEB8D6" stroke-width="4"/>
+        <text x="1080" y="272" fill="#AEB8D6">closed</text>
+      </g>
+
+      <!-- the ticket -->
+      <g>
+        <animateMotion path="M120 222 H1080" keyPoints="0;0;0.25;0.25;0.5;0.5;0.75;0.75;1;1"
+                       keyTimes="0;0.08;0.2;0.28;0.4;0.48;0.6;0.68;0.8;1" calcMode="linear" dur="8s" repeatCount="indefinite"/>
+        <rect x="-17" y="-12" width="34" height="24" rx="5" fill="#F4F6FB"/>
+        <rect x="-11" y="-5" width="22" height="3" rx="1.5" fill="#0A0D18"/>
+        <rect x="-11" y="2" width="14" height="3" rx="1.5" fill="#0A0D18"/>
+      </g>
+    </g>
+  </g>
+</svg>
